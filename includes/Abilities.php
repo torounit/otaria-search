@@ -171,7 +171,9 @@ class Abilities {
 						'readonly'    => false,
 						// Deselecting post types deletes their embeddings.
 						'destructive' => true,
-						'idempotent'  => true,
+						// Not idempotent: core then requires DELETE (7.2) or
+						// PUT (7.3+) instead of POST, and DELETE carries the
+						// input in the query string, where null cannot be sent.
 					),
 				),
 				'input_schema'        => array(
