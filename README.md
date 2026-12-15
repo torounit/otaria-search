@@ -91,6 +91,10 @@ The embeddings table and all of the plugin's settings.
 
 ## Changelog
 
+### Unreleased
+
+* Saving search, prefix, post type and indexing settings on the settings page no longer fails with "Abilities that perform destructive actions require DELETE method."
+
 ### 0.5.1
 
 * Debug messages now follow `WP_DEBUG_LOG`. They were written to `wp-content/debug.log` even when it was off.

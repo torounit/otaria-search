@@ -212,8 +212,23 @@ class Post_Types_Abilities_Test extends \WP_UnitTestCase {
 		$annotations = wp_get_ability( 'otaria-search/update-settings' )->get_meta_item( 'annotations' );
 
 		$this->assertTrue( $annotations['destructive'] );
-		$this->assertTrue( $annotations['idempotent'] );
 		$this->assertFalse( $annotations['readonly'] );
+	}
+
+	/**
+	 * The admin page saves with POST. Core requires DELETE of a destructive
+	 * idempotent ability, whose input travels in the query string, where
+	 * null (reset to default) cannot be sent.
+	 */
+	public function test_update_settings_runs_over_rest_with_post(): void {
+		$request = new \WP_REST_Request( 'POST', '/wp-abilities/v1/abilities/otaria-search/update-settings/run' );
+		$request->set_header( 'Content-Type', 'application/json' );
+		$request->set_body( (string) wp_json_encode( array( 'input' => array( 'max_distance' => 0.5 ) ) ) );
+
+		$response = rest_do_request( $request );
+
+		$this->assertSame( 200, $response->get_status(), (string) wp_json_encode( $response->get_data() ) );
+		$this->assertSame( 0.5, Settings::get_thresholds()['max_distance'] );
 	}
 
 	/** At least one post type is required. */
