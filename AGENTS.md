@@ -36,7 +36,7 @@ save_post ──► Indexer::enqueue (wp_schedule_single_event)
 is_search() ──► Search::pre_get_posts
                 │  query → otaria_search_embedding(s)->generate_embeddings()
                 ▼
-        Repository::search_similar(...)        WP_Query (LIKE + term names, orderby=relevance)
+        Repository::search_similar(...)        WP_Query (LIKE, optionally term names, orderby=relevance)
                 │  vector ranking                 │  lexical ranking
                 ▼                                 ▼
         Rank_Fusion::fuse([vector, lexical], k)
@@ -186,7 +186,7 @@ Single option `otaria_search_settings` (array). Other option:
 | `max_relative_distance` | 0.10 | Distance behind the best match (0–2). Cleared on model change. Trims the tail; `max_distance` stays loose because distance scales differ between models. |
 | `query_prefix`, `document_prefix` | `''` | For models such as E5 (`query: ` / `passage: `). Applied before embedding; `chunk_text` is stored without it. Spaces kept, control characters removed. Cleared on model change. |
 | `hybrid` | `true` | `false` = vector only. |
-| `match_term_names` | `true` | Hybrid search's LIKE side also matches term names. No effect with `hybrid` off. |
+| `match_term_names` | `false` | `true` = hybrid search's LIKE side also matches term names. No effect with `hybrid` off. |
 | `exclude_password_protected` | `true` | Indexing sends content to the provider. Existing posts follow on the next Reindex. |
 | `post_types` | all available | Available = public, searchable, minus `attachment`; unavailable saved types are ignored. Deselecting deletes that type's rows; `null` restores all, including types registered later. |
 

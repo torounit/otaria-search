@@ -50,7 +50,7 @@ function normalizeStatusResponse( raw: unknown ): StatusResponse {
 		thresholds: resolved?.thresholds ?? DEFAULT_THRESHOLDS,
 		default_thresholds: resolved?.default_thresholds ?? DEFAULT_THRESHOLDS,
 		hybrid: resolved?.hybrid ?? true,
-		match_term_names: resolved?.match_term_names ?? true,
+		match_term_names: resolved?.match_term_names ?? false,
 		exclude_password_protected:
 			resolved?.exclude_password_protected ?? true,
 		post_types: resolved?.post_types ?? [],

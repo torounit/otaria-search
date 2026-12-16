@@ -130,19 +130,19 @@ class Settings_Test extends WP_UnitTestCase {
 	 * Term name matching is stored as a boolean only.
 	 */
 	public function test_settings_sanitize_stores_match_term_names_as_bool(): void {
-		$this->assertFalse( Settings::sanitize_settings( array( 'match_term_names' => false ) )['match_term_names'] );
-		$this->assertArrayNotHasKey( 'match_term_names', Settings::sanitize_settings( array( 'match_term_names' => 'no' ) ) );
+		$this->assertTrue( Settings::sanitize_settings( array( 'match_term_names' => true ) )['match_term_names'] );
+		$this->assertArrayNotHasKey( 'match_term_names', Settings::sanitize_settings( array( 'match_term_names' => 'yes' ) ) );
 	}
 
 	/**
-	 * Term names are matched unless that has been turned off.
+	 * Term names are not matched unless that has been turned on.
 	 */
-	public function test_matches_term_names_defaults_to_true(): void {
-		$this->assertTrue( Settings::matches_term_names() );
-
-		update_option( self::SETTINGS_OPTION, array( 'match_term_names' => false ) );
-
+	public function test_matches_term_names_defaults_to_false(): void {
 		$this->assertFalse( Settings::matches_term_names() );
+
+		update_option( self::SETTINGS_OPTION, array( 'match_term_names' => true ) );
+
+		$this->assertTrue( Settings::matches_term_names() );
 	}
 
 	/**

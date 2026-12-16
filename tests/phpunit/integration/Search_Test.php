@@ -226,7 +226,8 @@ class Search_Test extends \WP_UnitTestCase {
 	}
 
 	/**
-	 * Create an indexed post that vector search never finds, in the named term.
+	 * Create an indexed post that vector search never finds, in the named term,
+	 * and turn term name matching on (it is off by default).
 	 *
 	 * @param string $title     Post title.
 	 * @param string $term_name Name of the term to assign, created when missing.
@@ -237,6 +238,7 @@ class Search_Test extends \WP_UnitTestCase {
 		// Orthogonal to the query vector.
 		$post_id = $this->create_indexed_post( $title, array( 0.0, 0.0, 0.0, 1.0 ) );
 		$term    = wp_set_object_terms( $post_id, $term_name, $taxonomy );
+		Settings::update( array( 'match_term_names' => true ) );
 
 		// Schema::drop() commits the test transaction (DDL), so terms outlive the test.
 		$this->extra_terms[ $taxonomy ][] = (int) $term[0];
@@ -461,6 +463,7 @@ class Search_Test extends \WP_UnitTestCase {
 	public function test_hybrid_ignores_post_format_names(): void {
 		$aside = $this->create_indexed_post( 'Soup', array( 0.0, 0.0, 0.0, 1.0 ) );
 		set_post_format( $aside, 'aside' );
+		Settings::update( array( 'match_term_names' => true ) );
 
 		$this->assertNotContains( $aside, $this->search_ids( 'aside' ) );
 	}
@@ -473,10 +476,10 @@ class Search_Test extends \WP_UnitTestCase {
 		$this->assertNotContains( $in_category, $this->search_ids( 'Gizmology' ) );
 	}
 
-	/** With term name matching turned off, hybrid search matches the text only. */
-	public function test_hybrid_does_not_match_term_names_when_turned_off(): void {
+	/** Term name matching is off by default: hybrid search matches the text only. */
+	public function test_hybrid_does_not_match_term_names_by_default(): void {
 		$in_category = $this->create_post_in_term( 'Soup', 'Gizmology', 'category' );
-		Settings::update( array( 'match_term_names' => false ) );
+		Settings::update( array( 'match_term_names' => null ) );
 
 		$this->assertNotContains( $in_category, $this->search_ids( 'Gizmology' ) );
 		$this->assertContains( $in_category, $this->search_ids( 'Soup' ) );

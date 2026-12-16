@@ -162,7 +162,7 @@ export function SearchSection( { settings, defaults, onSaved }: Props ) {
 				help={
 					hybrid
 						? __(
-								'Hybrid search also finds posts by the names of their categories, tags and other public taxonomy terms, even when the word is not in the post itself.',
+								'Hybrid search also finds posts by the names of their categories, tags and other public taxonomy terms, even when the word is not in the post itself. Off by default.',
 								'otaria-search'
 							)
 						: __(

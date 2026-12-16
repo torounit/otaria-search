@@ -128,24 +128,24 @@ class Search_Settings_Abilities_Test extends \WP_UnitTestCase {
 
 	/** The get-status ability reports whether term names are matched. */
 	public function test_get_status_reports_match_term_names(): void {
-		$this->assertTrue( $this->run_ability( 'get-status' )['match_term_names'] );
-
-		Settings::update( array( 'match_term_names' => false ) );
-
 		$this->assertFalse( $this->run_ability( 'get-status' )['match_term_names'] );
+
+		Settings::update( array( 'match_term_names' => true ) );
+
+		$this->assertTrue( $this->run_ability( 'get-status' )['match_term_names'] );
 	}
 
-	/** Saving term name matching stores it and keeps hybrid search; null resets it to on. */
+	/** Saving term name matching stores it and keeps hybrid search; null resets it to off. */
 	public function test_update_settings_saves_and_resets_match_term_names(): void {
 		Settings::update( array( 'hybrid' => false ) );
 
-		$result = $this->run_ability( 'update-settings', array( 'match_term_names' => false ) );
+		$result = $this->run_ability( 'update-settings', array( 'match_term_names' => true ) );
 
-		$this->assertFalse( $result['match_term_names'] );
-		$this->assertFalse( Settings::matches_term_names() );
+		$this->assertTrue( $result['match_term_names'] );
+		$this->assertTrue( Settings::matches_term_names() );
 		$this->assertFalse( $result['hybrid'] );
 		$this->assertFalse( $result['reindex_required'] );
-		$this->assertTrue( $this->run_ability( 'update-settings', array( 'match_term_names' => null ) )['match_term_names'] );
+		$this->assertFalse( $this->run_ability( 'update-settings', array( 'match_term_names' => null ) )['match_term_names'] );
 	}
 
 	/** Saving thresholds stores the values and keeps the model settings. */
@@ -315,11 +315,11 @@ class Search_Settings_Abilities_Test extends \WP_UnitTestCase {
 			'hybrid'       => true,
 		);
 
-		$saved_on  = $this->run_ability( 'preview-search', $input );
-		$given_off = $this->run_ability( 'preview-search', $input + array( 'match_term_names' => false ) );
-		Settings::update( array( 'match_term_names' => false ) );
 		$saved_off = $this->run_ability( 'preview-search', $input );
 		$given_on  = $this->run_ability( 'preview-search', $input + array( 'match_term_names' => true ) );
+		Settings::update( array( 'match_term_names' => true ) );
+		$saved_on  = $this->run_ability( 'preview-search', $input );
+		$given_off = $this->run_ability( 'preview-search', $input + array( 'match_term_names' => false ) );
 
 		// Schema::drop() commits the test transaction (DDL), so the term outlives the test.
 		wp_delete_term( get_term_by( 'term_taxonomy_id', $tt_ids[0] )->term_id, 'category' );

@@ -148,12 +148,12 @@ class Settings {
 	 *
 	 * @since 0.6.0
 	 *
-	 * @return bool True unless turned off on the admin page.
+	 * @return bool True when turned on on the admin page.
 	 */
 	public static function matches_term_names(): bool {
 		$settings = get_option( self::OPTION_NAME, array() );
 
-		return ! is_array( $settings ) || ( $settings['match_term_names'] ?? true ) !== false;
+		return is_array( $settings ) && true === ( $settings['match_term_names'] ?? false );
 	}
 
 	/**
