@@ -1,4 +1,5 @@
-import { __ } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
+import { Progress as ProgressBar, Stack } from '@wordpress/ui';
 import { Section } from './Section';
 import type { Progress, StatusResponse } from './types';
 
@@ -19,7 +20,11 @@ export function StatusSection( {
 }: Props ) {
 	return (
 		<Section title={ __( 'Status', 'otaria-search' ) }>
-			<table className="widefat striped">
+			<table
+				className="widefat striped"
+				// Fixed columns, so the progress bar does not resize them.
+				style={ { tableLayout: 'fixed' } }
+			>
 				<tbody>
 					<tr>
 						<td>
@@ -53,13 +58,53 @@ export function StatusSection( {
 					<tr>
 						<td>{ __( 'Backfill status', 'otaria-search' ) }</td>
 						<td>
-							{ progress
-								? `${ progress.done } / ${ progress.total } posts`
-								: __( 'Idle', 'otaria-search' ) }
+							{ progress ? (
+								<BackfillProgress progress={ progress } />
+							) : (
+								__( 'Idle', 'otaria-search' )
+							) }
 						</td>
 					</tr>
 				</tbody>
 			</table>
 		</Section>
+	);
+}
+
+/**
+ * Progress bar of a running Reindex. The total is counted by the first
+ * batch, so until then the bar is indeterminate.
+ *
+ * @param props          Component props.
+ * @param props.progress Posts done and the total.
+ */
+function BackfillProgress( { progress }: { progress: Progress } ) {
+	const isCounting = progress.total === 0;
+	const text = isCounting
+		? __( 'Starting…', 'otaria-search' )
+		: sprintf(
+				/* translators: 1: Posts processed, 2: Posts to process. */
+				__( '%1$d / %2$d posts', 'otaria-search' ),
+				progress.done,
+				progress.total
+			);
+
+	return (
+		<ProgressBar.Root
+			value={ isCounting ? null : progress.done }
+			max={ Math.max( progress.total, 1 ) }
+			getAriaValueText={ () => text }
+			style={ { width: '100%' } }
+		>
+			<Stack justify="space-between" gap="sm">
+				<ProgressBar.Label>
+					{ __( 'Reindexing', 'otaria-search' ) }
+				</ProgressBar.Label>
+				<ProgressBar.Value>{ () => text }</ProgressBar.Value>
+			</Stack>
+			<ProgressBar.Track>
+				<ProgressBar.Indicator />
+			</ProgressBar.Track>
+		</ProgressBar.Root>
 	);
 }
