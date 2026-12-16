@@ -16,7 +16,7 @@ Semantic and hybrid search for WordPress: finds posts by meaning, with embedding
 
 Otaria Search replaces the default WordPress search with semantic search: a search for "cat" also finds posts that only say "kitten" or "feline". By default, the results are combined with the standard keyword search (hybrid search), so exact terms such as product codes and names are still found.
 
-Embeddings are created through the AI Client embedding API of WordPress 7.2, with any AI provider plugin that supports them, such as AI Provider for OpenAI or AI Provider for LM Studio. They are stored in your site's own MariaDB database, so no external vector database is needed.
+Embeddings are created through the AI Client embedding API of WordPress 7.2, with any AI provider plugin that supports them, such as AI Provider for OpenAI. They are stored in your site's own MariaDB database, so no external vector database is needed.
 
 GitHub: [https://github.com/torounit/otaria-search](https://github.com/torounit/otaria-search)
 
@@ -41,7 +41,7 @@ To create embeddings, this plugin sends the following to the AI provider configu
 * The title and text of published posts, when they are indexed
 * The search terms entered by visitors, when they search
 
-Password-protected posts are not sent by default. Which service receives the data, and under which terms, depends on the AI provider plugin you use; a local provider such as LM Studio keeps it on your own machine.
+Password-protected posts are not sent by default. Which service receives the data, and under which terms, depends on the AI provider plugin you use; a provider that runs the model locally keeps it on your own machine.
 
 ## Installation
 
