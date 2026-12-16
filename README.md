@@ -91,6 +91,11 @@ The embeddings table and all of the plugin's settings.
 
 ## Changelog
 
+### Unreleased
+
+* Semantic search now works on `/search/` permalinks. Search terms with non-ASCII characters, spaces or symbols reached the embedding and the hybrid keyword search still percent-encoded there.
+* Quotes and apostrophes in the search term no longer reach the embedding with backslashes added.
+
 ### 0.5.2
 
 * Saving search, prefix, post type and indexing settings on the settings page no longer fails with "Abilities that perform destructive actions require DELETE method."
