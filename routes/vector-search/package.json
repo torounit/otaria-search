@@ -12,6 +12,7 @@
 		"@wordpress/admin-ui": "*",
 		"@wordpress/api-fetch": "*",
 		"@wordpress/components": "*",
+		"@wordpress/data": "*",
 		"@wordpress/element": "*",
 		"@wordpress/i18n": "*",
 		"@wordpress/notices": "*"

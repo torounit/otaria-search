@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace Otaria_Search\Tests\Integration;
 
+use Otaria_Search\Cron_Backfill;
 use Otaria_Search\Settings;
 use WP_UnitTestCase;
 
@@ -73,6 +74,49 @@ class Abilities_Test extends WP_UnitTestCase {
 		// Verify the result.
 		$this->assertIsArray( $result );
 		$this->assertArrayHasKey( 'rebuilt', $result );
+	}
+
+	/** The get-progress ability reports no progress while no backfill runs. */
+	public function test_get_progress_reports_idle(): void {
+		wp_set_current_user( $this->factory->user->create( array( 'role' => 'administrator' ) ) );
+		delete_transient( Cron_Backfill::PROGRESS_KEY );
+
+		$result = wp_get_ability( 'otaria-search/get-progress' )->execute();
+
+		$this->assertNull( $result['progress'] );
+		$this->assertIsInt( $result['indexed'] );
+	}
+
+	/** The get-progress ability reports how far a running backfill has got. */
+	public function test_get_progress_reports_running_backfill(): void {
+		wp_set_current_user( $this->factory->user->create( array( 'role' => 'administrator' ) ) );
+		set_transient(
+			Cron_Backfill::PROGRESS_KEY,
+			array(
+				'offset' => 10,
+				'total'  => 25,
+				'done'   => 10,
+				'force'  => false,
+			)
+		);
+
+		$result = wp_get_ability( 'otaria-search/get-progress' )->execute();
+
+		$this->assertSame(
+			array(
+				'done'  => 10,
+				'total' => 25,
+			),
+			$result['progress']
+		);
+		delete_transient( Cron_Backfill::PROGRESS_KEY );
+	}
+
+	/** Editors cannot read the progress. */
+	public function test_get_progress_requires_manage_options(): void {
+		wp_set_current_user( $this->factory->user->create( array( 'role' => 'editor' ) ) );
+
+		$this->assertWPError( wp_get_ability( 'otaria-search/get-progress' )->execute() );
 	}
 
 	/**

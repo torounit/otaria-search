@@ -103,7 +103,7 @@ One row per chunk: `post_id`, `chunk_index`, `post_type`, `dimensions`,
 | `includes/Settings.php`      | The settings option: getters with defaults, `get_embedding_key()`, `update()`, `sanitize_settings()`. |
 | `includes/Repository.php`    | `$wpdb` wrapper: replace/delete chunks, `search_similar()`, vector serialization. |
 | `includes/Model_Catalog.php` | Lists models the AI Client registry reports as embedding-capable.             |
-| `includes/Abilities.php`     | Abilities used by the admin UI: `get-status`, `reindex`, `select-model`, `update-settings`, `preview-search`. |
+| `includes/Abilities.php`     | Abilities used by the admin UI: `get-status`, `get-progress` (polled while a Reindex runs), `reindex`, `select-model`, `update-settings`, `preview-search`. |
 | `includes/Content_Hash.php`  | `content_hash` computation.                                                    |
 | `includes/Content_Text.php`  | Post HTML to plain text: keep image alt text, strip tags, decode entities.     |
 | `includes/Chunker.php`       | Split plain text with overlap, prepend title.                                  |
@@ -134,6 +134,10 @@ leaves percent-encoded). The LIKE sub-query gets it `wp_slash()`ed back.
 With hybrid on, the vector ranking and the LIKE ranking (up to `max_results`)
 are fused: score = `Σ 1 / (k + rank)`, `k` = `Search::RRF_K` (60). Posts found
 by both rank first; ties keep vector order.
+
+`preview-search` ranks the same way (`Search::search_like()` is shared), with
+thresholds and `hybrid` taken from its input so the admin page can preview
+unsaved values: the results in search order, then the nearest posts left out.
 
 ## Chunking
 

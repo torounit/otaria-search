@@ -23,7 +23,7 @@ GitHub: [https://github.com/torounit/otaria-search](https://github.com/torounit/
 ### Features
 
 * Indexes posts automatically when they are published, updated or deleted
-* Search thresholds per model, with a preview of the nearest posts and their distances
+* Search thresholds per model, with a live preview of the search results and their distances
 * Choose which post types are indexed
 * Query and document prefixes for models that need them
 * WP-CLI command to reindex all posts
@@ -58,7 +58,7 @@ Search falls back to the standard WordPress search, and indexing is retried on t
 
 ### How do I tune the search results?
 
-In the **Search** section of **Settings > Otaria Search**, set the maximum distance from the search term and the maximum distance behind the best match. Suitable values depend on the model, so use the preview to see the nearest posts and their distances before saving.
+In the **Search** section of **Settings > Otaria Search**, set the maximum distance from the search term and the maximum distance behind the best match. Suitable values depend on the model, so use the preview, which lists the search results and their distances as you change the thresholds or turn hybrid search on and off, before saving.
 
 ### What happens when I switch to another embedding model?
 
@@ -90,6 +90,12 @@ wp otaria-search reindex --batch=100  # posts per batch (default: 50)
 The embeddings table and all of the plugin's settings.
 
 ## Changelog
+
+### Unreleased
+
+* The settings page shows the progress of a running Reindex and announces when it has finished.
+* The search preview updates as you type and change the settings, follows the unsaved hybrid search setting, and lists the posts in the order the search returns them.
+* Force reindex and recreating the table after a dimension change are confirmed in a dialog instead of a checkbox.
 
 ### 0.5.3
 
