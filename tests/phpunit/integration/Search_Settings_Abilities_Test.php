@@ -126,6 +126,28 @@ class Search_Settings_Abilities_Test extends \WP_UnitTestCase {
 		$this->assertFalse( $this->run_ability( 'get-status' )['hybrid'] );
 	}
 
+	/** The get-status ability reports whether term names are matched. */
+	public function test_get_status_reports_match_term_names(): void {
+		$this->assertFalse( $this->run_ability( 'get-status' )['match_term_names'] );
+
+		Settings::update( array( 'match_term_names' => true ) );
+
+		$this->assertTrue( $this->run_ability( 'get-status' )['match_term_names'] );
+	}
+
+	/** Saving term name matching stores it and keeps hybrid search; null resets it to off. */
+	public function test_update_settings_saves_and_resets_match_term_names(): void {
+		Settings::update( array( 'hybrid' => false ) );
+
+		$result = $this->run_ability( 'update-settings', array( 'match_term_names' => true ) );
+
+		$this->assertTrue( $result['match_term_names'] );
+		$this->assertTrue( Settings::matches_term_names() );
+		$this->assertFalse( $result['hybrid'] );
+		$this->assertFalse( $result['reindex_required'] );
+		$this->assertFalse( $this->run_ability( 'update-settings', array( 'match_term_names' => null ) )['match_term_names'] );
+	}
+
 	/** Saving thresholds stores the values and keeps the model settings. */
 	public function test_save_thresholds_stores_values(): void {
 		$result = $this->run_ability(
@@ -281,6 +303,31 @@ class Search_Settings_Abilities_Test extends \WP_UnitTestCase {
 		$result = $this->run_ability( 'preview-search', array( 'query' => 'X-100' ) );
 
 		$this->assertSame( array( true, false ), array_column( $result['results'], 'included' ) );
+	}
+
+	/** The preview matches term names as its input says, and as saved when it does not say. */
+	public function test_preview_search_matches_term_names_as_given_or_saved(): void {
+		$post_id = $this->create_indexed_post( 'Soup', array( 0.0, 1.0, 0.0, 0.0 ) );
+		$tt_ids  = wp_set_object_terms( $post_id, 'Gizmology', 'category' );
+		$input   = array(
+			'query'        => 'Gizmology',
+			'max_distance' => 0.5,
+			'hybrid'       => true,
+		);
+
+		$saved_off = $this->run_ability( 'preview-search', $input );
+		$given_on  = $this->run_ability( 'preview-search', $input + array( 'match_term_names' => true ) );
+		Settings::update( array( 'match_term_names' => true ) );
+		$saved_on  = $this->run_ability( 'preview-search', $input );
+		$given_off = $this->run_ability( 'preview-search', $input + array( 'match_term_names' => false ) );
+
+		// Schema::drop() commits the test transaction (DDL), so the term outlives the test.
+		wp_delete_term( get_term_by( 'term_taxonomy_id', $tt_ids[0] )->term_id, 'category' );
+
+		$this->assertSame( array( true ), array_column( $saved_on['results'], 'lexical' ) );
+		$this->assertSame( array( false ), array_column( $given_off['results'], 'lexical' ) );
+		$this->assertSame( array( false ), array_column( $saved_off['results'], 'lexical' ) );
+		$this->assertSame( array( true ), array_column( $given_on['results'], 'lexical' ) );
 	}
 
 	/** An embedding failure is returned as an error. */

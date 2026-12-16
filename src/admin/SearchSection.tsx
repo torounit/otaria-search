@@ -38,6 +38,9 @@ function errorMessage( err: unknown ): string {
 
 export function SearchSection( { settings, defaults, onSaved }: Props ) {
 	const [ hybrid, setHybrid ] = useState( settings.hybrid );
+	const [ matchTermNames, setMatchTermNames ] = useState(
+		settings.match_term_names
+	);
 	// Inputs are kept as strings so a half-typed value is not rewritten.
 	const [ maxDistance, setMaxDistance ] = useState(
 		String( settings.max_distance )
@@ -76,6 +79,7 @@ export function SearchSection( { settings, defaults, onSaved }: Props ) {
 			const saved =
 				unwrapAbilityResponse< UpdateSettingsResponse >( raw );
 			setHybrid( saved.hybrid );
+			setMatchTermNames( saved.match_term_names );
 			setMaxDistance( String( saved.max_distance ) );
 			setMaxRelative( String( saved.max_relative_distance ) );
 			onSaved();
@@ -108,6 +112,7 @@ export function SearchSection( { settings, defaults, onSaved }: Props ) {
 								max_distance: Number( maxDistance ),
 								max_relative_distance: Number( maxRelative ),
 								hybrid,
+								match_term_names: matchTermNames,
 							},
 						}
 					),
@@ -133,7 +138,7 @@ export function SearchSection( { settings, defaults, onSaved }: Props ) {
 		}, PREVIEW_DELAY_MS );
 
 		return () => clearTimeout( timer );
-	}, [ query, maxDistance, maxRelative, hybrid, isValid ] );
+	}, [ query, maxDistance, maxRelative, hybrid, matchTermNames, isValid ] );
 
 	return (
 		<Section title={ __( 'Search', 'otaria-search' ) }>
@@ -151,6 +156,23 @@ export function SearchSection( { settings, defaults, onSaved }: Props ) {
 				) }
 				checked={ hybrid }
 				onChange={ setHybrid }
+			/>
+			<ToggleControl
+				label={ __( 'Match category and tag names', 'otaria-search' ) }
+				help={
+					hybrid
+						? __(
+								'Hybrid search also finds posts by the names of their categories, tags and other public taxonomy terms, even when the word is not in the post itself. Off by default.',
+								'otaria-search'
+							)
+						: __(
+								'Applies to hybrid search only, which is turned off.',
+								'otaria-search'
+							)
+				}
+				checked={ matchTermNames }
+				onChange={ setMatchTermNames }
+				disabled={ ! hybrid }
 			/>
 
 			<Text variant="heading-md" render={ <h3 /> }>
@@ -201,7 +223,13 @@ export function SearchSection( { settings, defaults, onSaved }: Props ) {
 				<Button
 					__next40pxDefaultSize
 					variant="primary"
-					onClick={ () => void save( { ...values, hybrid } ) }
+					onClick={ () =>
+						void save( {
+							...values,
+							hybrid,
+							match_term_names: matchTermNames,
+						} )
+					}
 					isBusy={ isSaving }
 					disabled={ isSaving || ! isValid }
 					accessibleWhenDisabled
@@ -281,7 +309,7 @@ function PreviewTable( {
 					<th>{ __( 'Post', 'otaria-search' ) }</th>
 					<th>{ __( 'Distance', 'otaria-search' ) }</th>
 					{ hybrid && (
-						<th>{ __( 'Contains term', 'otaria-search' ) }</th>
+						<th>{ __( 'Keyword match', 'otaria-search' ) }</th>
 					) }
 				</tr>
 			</thead>
