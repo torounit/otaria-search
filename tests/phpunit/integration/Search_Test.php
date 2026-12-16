@@ -277,6 +277,53 @@ class Search_Test extends \WP_UnitTestCase {
 		return array_map( 'intval', $query->posts );
 	}
 
+	/**
+	 * Turn on pretty permalinks and return the /search/ permalink for $term.
+	 *
+	 * @param string $term Search term.
+	 * @return string URL.
+	 */
+	private function search_permalink( string $term ): string {
+		$this->set_permalink_structure( '/%postname%/' );
+
+		return get_search_link( $term );
+	}
+
+	/**
+	 * Run a front-end request for $url and return the main query's post IDs.
+	 *
+	 * Unlike go_to(), $_GET is slashed as wp_magic_quotes() leaves it and the
+	 * query string is not passed to WP::main() as extra query vars, so the
+	 * search term reaches pre_get_posts as it does on a real request.
+	 *
+	 * @param string $url URL with the search term, `?s=` or `/search/`.
+	 * @return int[] Found post IDs, in result order.
+	 */
+	private function request_search( string $url ): array {
+		$_GET  = array();
+		$parts = wp_parse_url( $url );
+		$path  = $parts['path'] ?? '/';
+		if ( isset( $parts['query'] ) ) {
+			$path .= '?' . $parts['query'];
+			parse_str( $parts['query'], $query_vars );
+			$_GET = wp_slash( $query_vars );
+		}
+		$_SERVER['REQUEST_URI'] = $path;
+
+		// phpcs:disable WordPress.WP.GlobalVariablesOverride.Prohibited
+		$GLOBALS['wp_the_query'] = new \WP_Query();
+		$GLOBALS['wp_query']     = $GLOBALS['wp_the_query'];
+		$public_query_vars       = $GLOBALS['wp']->public_query_vars;
+		$GLOBALS['wp']           = new \WP();
+		// phpcs:enable WordPress.WP.GlobalVariablesOverride.Prohibited
+		$GLOBALS['wp']->public_query_vars = $public_query_vars;
+
+		$GLOBALS['wp']->main();
+		$_GET = array();
+
+		return array_map( static fn( \WP_Post $post ): int => $post->ID, $GLOBALS['wp_query']->posts );
+	}
+
 	// -----------------------------------------------------------------------
 	// Tests
 	// -----------------------------------------------------------------------
@@ -451,6 +498,42 @@ class Search_Test extends \WP_UnitTestCase {
 
 		// The plugin's own Search instance runs too, so the term is embedded twice.
 		$this->assertSame( array( 'query: animals' ), array_values( array_unique( Fake_Embedding_Provider::$inputs ) ) );
+	}
+
+	/** A /search/ permalink embeds the decoded term, not the percent-encoded one. */
+	public function test_search_permalink_embeds_decoded_term(): void {
+		Fake_Embedding_Provider::$inputs = array();
+
+		$this->request_search( $this->search_permalink( '猫 C++' ) );
+
+		$this->assertSame( array( '猫 C++' ), array_values( array_unique( Fake_Embedding_Provider::$inputs ) ) );
+	}
+
+	/** A /search/ permalink finds lexical-only matches by the decoded term. */
+	public function test_search_permalink_hybrid_includes_lexical_only_match(): void {
+		$lexical = $this->create_indexed_post( '猫の話', array( 0.0, 0.0, 0.0, 1.0 ) );
+
+		$found_ids = $this->request_search( $this->search_permalink( '猫' ) );
+
+		$this->assertContains( $lexical, $found_ids );
+	}
+
+	/** Quotes in ?s= reach the embedding without the slashes wp_magic_quotes() adds. */
+	public function test_search_embeds_unslashed_term(): void {
+		Fake_Embedding_Provider::$inputs = array();
+
+		$this->request_search( home_url( '/?s=' . rawurlencode( 'It\'s "Cats"' ) ) );
+
+		$this->assertSame( array( 'It\'s "Cats"' ), array_values( array_unique( Fake_Embedding_Provider::$inputs ) ) );
+	}
+
+	/** A backslash in the term survives into the LIKE search. */
+	public function test_hybrid_includes_lexical_only_match_with_backslash(): void {
+		$lexical = $this->create_indexed_post( wp_slash( 'C:\Zorbex' ), array( 0.0, 0.0, 0.0, 1.0 ) );
+
+		$found_ids = $this->request_search( home_url( '/?s=' . rawurlencode( 'C:\Zorbex' ) ) );
+
+		$this->assertContains( $lexical, $found_ids );
 	}
 
 	/** Turning hybrid search off leaves vector results only. */

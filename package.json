@@ -1,6 +1,6 @@
 {
 	"name": "otaria-search",
-	"version": "0.5.0",
+	"version": "0.5.3",
 	"description": "Semantic and hybrid search for WordPress, backed by MariaDB's VECTOR type.",
 	"author": "Toro_Unit",
 	"license": "GPL-2.0-or-later",
@@ -17,6 +17,7 @@
 		"url": "https://github.com/torounit/otaria-search.git"
 	},
 	"bugs": "https://github.com/torounit/otaria-search/issues",
+	"packageManager": "pnpm@12.29.0",
 	"private": true,
 	"wpPlugin": {
 		"name": "otaria_search",
@@ -33,6 +34,7 @@
 		"@wordpress/admin-ui": "^3.2.0",
 		"@wordpress/api-fetch": "^8.2.0",
 		"@wordpress/components": "^45.0.0",
+		"@wordpress/data": "^11.2.0",
 		"@wordpress/element": "^10.2.0",
 		"@wordpress/i18n": "^7.2.0",
 		"@wordpress/notices": "^6.2.0",
@@ -45,25 +47,28 @@
 		"@types/react-dom": "^18.3.7",
 		"@wordpress/build": "^0.28.0",
 		"@wordpress/env": "^12.2.0",
+		"@wordpress/eslint-plugin": "^28.2.0",
 		"@wordpress/scripts": "^37.2.0",
 		"@wordpress/theme": "^5.0.0",
 		"husky": "^9.1.7",
 		"lint-staged": "^17.6.0",
 		"npm-run-all": "^4.1.5",
+		"prettier": "npm:wp-prettier@^3.9.6",
 		"typescript": "^6.0.3"
 	},
 	"scripts": {
 		"build:routes": "wp-build",
-		"build": "npm run build:routes",
+		"build": "pnpm run build:routes",
 		"format": "wp-scripts format",
 		"lint:js:fix": "wp-scripts lint-js --fix",
 		"lint:js": "wp-scripts lint-js",
 		"lint:pkg-json": "wp-scripts lint-pkg-json ./package.json",
 		"lint:php:fix": "wp-env --config=.wp-env.test.json run cli --env-cwd=wp-content/plugins/otaria-search composer run-script format",
+		"lint:phpstan": "wp-env --config=.wp-env.test.json run cli --env-cwd=wp-content/plugins/otaria-search composer run-script phpstan",
 		"lint:php": "wp-env --config=.wp-env.test.json run cli --env-cwd=wp-content/plugins/otaria-search composer run-script lint",
 		"plugin-check": "bin/plugin-check.sh",
 		"start:routes": "wp-build --watch",
-		"start": "npm run start:routes",
+		"start": "pnpm run start:routes",
 		"test:php": "npm-run-all test:php:setup test:php:base",
 		"test:php:setup": "wp-env --config=.wp-env.test.json start",
 		"test:php:base": "wp-env --config=.wp-env.test.json run --env-cwd='wp-content/plugins/otaria-search' wordpress vendor/bin/phpunit -c phpunit.xml.dist",
@@ -76,14 +81,15 @@
 	"lint-staged": {
 		"*.php": [
 			"sh -c 'vendor/bin/phpcbf \"$@\" || true' --",
-			"vendor/bin/phpcs"
+			"vendor/bin/phpcs",
+			"sh -c 'composer phpstan' --"
 		],
 		"*.{js,mjs,ts,tsx,json,yaml,yml}": "wp-scripts format",
 		"*.{js,mjs,ts,tsx}": [
 			"wp-scripts lint-js",
-			"sh -c 'npm run typecheck' --"
+			"sh -c 'pnpm run typecheck' --"
 		],
-		"package.json": "sh -c 'npm run lint:pkg-json' --"
+		"package.json": "sh -c 'pnpm run lint:pkg-json' --"
 	},
 	"overrides": {
 		"react": "^18.3.1",

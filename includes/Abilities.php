@@ -41,6 +41,13 @@ class Abilities {
 	const ABILITY_PREVIEW = 'otaria-search/preview-search';
 
 	/**
+	 * Ability that reports the progress of a running backfill.
+	 *
+	 * @since 0.6.0
+	 */
+	const ABILITY_GET_PROGRESS = 'otaria-search/get-progress';
+
+	/**
 	 * Number of posts listed by the search preview.
 	 *
 	 * @since 0.2.0
@@ -93,6 +100,27 @@ class Abilities {
 					),
 				),
 				'execute_callback'    => array( __CLASS__, 'execute_get_status' ),
+				'permission_callback' => function () {
+					return current_user_can( 'manage_options' );
+				},
+			)
+		);
+
+		// Register get-progress ability: cheap enough to poll during a backfill.
+		wp_register_ability(
+			self::ABILITY_GET_PROGRESS,
+			array(
+				'label'               => __( 'Get Progress', 'otaria-search' ),
+				'description'         => __( 'Reports the progress of a running Reindex, or null when none runs, and the number of indexed posts.', 'otaria-search' ),
+				'category'            => self::CATEGORY_SLUG,
+				'meta'                => array(
+					'show_in_rest' => true,
+					'annotations'  => array(
+						'readonly'    => true,
+						'destructive' => false,
+					),
+				),
+				'execute_callback'    => array( __CLASS__, 'execute_get_progress' ),
 				'permission_callback' => function () {
 					return current_user_can( 'manage_options' );
 				},
@@ -171,7 +199,9 @@ class Abilities {
 						'readonly'    => false,
 						// Deselecting post types deletes their embeddings.
 						'destructive' => true,
-						'idempotent'  => true,
+						// Not idempotent: core then requires DELETE (7.2) or
+						// PUT (7.3+) instead of POST, and DELETE carries the
+						// input in the query string, where null cannot be sent.
 					),
 				),
 				'input_schema'        => array(
@@ -191,7 +221,7 @@ class Abilities {
 			self::ABILITY_PREVIEW,
 			array(
 				'label'               => __( 'Preview Search', 'otaria-search' ),
-				'description'         => __( 'Lists the posts nearest to a query with their cosine distances and whether the thresholds keep them.', 'otaria-search' ),
+				'description'         => __( 'Lists the posts a search would return, in order, then the nearest posts it would not, with their cosine distances and whether hybrid search found them by the search term.', 'otaria-search' ),
 				'category'            => self::CATEGORY_SLUG,
 				'meta'                => array(
 					'show_in_rest' => true,
@@ -215,6 +245,10 @@ class Abilities {
 						'max_relative_distance' => self::distance_schema() + array(
 							'description' => __( 'Threshold to preview; defaults to the saved value.', 'otaria-search' ),
 						),
+						'hybrid'                => array(
+							'type'        => array( 'boolean', 'null' ),
+							'description' => __( 'Hybrid search to preview; defaults to the saved value.', 'otaria-search' ),
+						),
 					),
 				),
 				'execute_callback'    => array( __CLASS__, 'execute_preview_search' ),
@@ -230,7 +264,7 @@ class Abilities {
 	 *
 	 * @since 0.3.0
 	 *
-	 * @return array
+	 * @return array<string, mixed>
 	 */
 	private static function distance_schema(): array {
 		return array(
@@ -249,7 +283,7 @@ class Abilities {
 	 *
 	 * @since 0.3.0
 	 *
-	 * @return array<string, array>
+	 * @return array<string, array<string, mixed>>
 	 */
 	private static function update_settings_properties(): array {
 		return array(
@@ -287,8 +321,8 @@ class Abilities {
 	/**
 	 * Callback for get-status ability.
 	 *
-	 * @param array|null $input Ability input (unused).
-	 * @return array
+	 * @param array<string, mixed>|null $input Ability input (unused).
+	 * @return array<string, mixed>
 	 */
 	public static function execute_get_status( ?array $input = null ): array {
 		unset( $input );
@@ -348,9 +382,9 @@ class Abilities {
 	 *
 	 * @since 0.3.0
 	 *
-	 * @param array|null $input Settings to change; see update_settings_properties().
-	 * @return array|\WP_Error The settings now in effect plus added_post_types and
-	 *                         reindex_required, or an error for unavailable post types.
+	 * @param array<string, mixed>|null $input Settings to change; see update_settings_properties().
+	 * @return array<string, mixed>|\WP_Error The settings now in effect plus added_post_types and
+	 *                                        reindex_required, or an error for unavailable post types.
 	 */
 	public static function execute_update_settings( ?array $input = null ): array|\WP_Error {
 		$changes = array_intersect_key( (array) $input, self::update_settings_properties() );
@@ -391,15 +425,48 @@ class Abilities {
 	}
 
 	/**
+	 * Callback for get-progress ability.
+	 *
+	 * @since 0.6.0
+	 *
+	 * @param array<string, mixed>|null $input Ability input (unused).
+	 * @return array{progress: array{done: int, total: int}|null, indexed: int}
+	 */
+	public static function execute_get_progress( ?array $input = null ): array {
+		unset( $input );
+
+		$progress = get_transient( Cron_Backfill::PROGRESS_KEY );
+
+		return array(
+			'progress' => is_array( $progress )
+				? array(
+					'done'  => (int) $progress['done'],
+					'total' => (int) $progress['total'],
+				)
+				: null,
+			'indexed'  => Schema::is_vector_supported() && Schema::is_installed()
+				? ( new Repository() )->count_indexed()
+				: 0,
+		);
+	}
+
+	/**
 	 * Callback for preview-search ability.
 	 *
-	 * @since 0.2.0
+	 * Ranks posts the way Search::rewrite_search_query() does, with the given
+	 * thresholds and hybrid setting: the posts the search returns come first,
+	 * in its order, followed by the nearest posts it leaves out, up to
+	 * PREVIEW_LIMIT in all.
 	 *
-	 * @param array|null $input Ability input with 'query' and optional thresholds.
-	 * @return array|\WP_Error Nearest posts, or the embedding error.
+	 * @since 0.2.0
+	 * @since 0.6.0 Accepts hybrid; lists the results in search order and marks those found by the term.
+	 *
+	 * @param array<string, mixed>|null $input Ability input with 'query', and optional thresholds and hybrid.
+	 * @return array<string, mixed>|\WP_Error Results, or the embedding error.
 	 */
 	public static function execute_preview_search( ?array $input = null ): array|\WP_Error {
-		$result = otaria_search_embedding( Settings::get_prefixes()['query_prefix'] . ( $input['query'] ?? '' ) )->generate_embeddings();
+		$query  = (string) ( $input['query'] ?? '' );
+		$result = otaria_search_embedding( Settings::get_prefixes()['query_prefix'] . $query )->generate_embeddings();
 		if ( is_wp_error( $result ) ) {
 			return $result;
 		}
@@ -410,17 +477,30 @@ class Abilities {
 				$thresholds[ $key ] = (float) $input[ $key ];
 			}
 		}
+		$hybrid = isset( $input['hybrid'] ) ? (bool) $input['hybrid'] : Settings::is_hybrid();
 
-		$distances = ( new Repository() )->nearest_posts( $result[0]->getValues(), Settings::get_post_types(), self::PREVIEW_LIMIT );
-		$kept      = Repository::filter_by_distance( $distances, $thresholds['max_distance'], $thresholds['max_relative_distance'] );
+		$post_types = Settings::get_post_types();
+		$distances  = ( new Repository() )->nearest_posts( $result[0]->getValues(), $post_types, Search::MAX_RESULTS );
+		$ids        = array_keys( Repository::filter_by_distance( $distances, $thresholds['max_distance'], $thresholds['max_relative_distance'] ) );
+		$lexical    = array();
+		if ( $hybrid ) {
+			$lexical = Search::search_like( $query, $post_types, Search::MAX_RESULTS );
+			$ids     = Rank_Fusion::fuse( array( $ids, $lexical ), Search::RRF_K );
+		}
+
+		$excluded = array_diff( array_keys( $distances ), $ids );
+		$listed   = array_slice( array_merge( $ids, $excluded ), 0, self::PREVIEW_LIMIT );
+		$included = array_flip( $ids );
+		$lexical  = array_flip( $lexical );
 
 		$results = array();
-		foreach ( $distances as $post_id => $distance ) {
+		foreach ( $listed as $post_id ) {
 			$results[] = array(
 				'post_id'  => $post_id,
 				'title'    => get_the_title( $post_id ),
-				'distance' => $distance,
-				'included' => isset( $kept[ $post_id ] ),
+				'distance' => $distances[ $post_id ] ?? null,
+				'included' => isset( $included[ $post_id ] ),
+				'lexical'  => isset( $lexical[ $post_id ] ),
 			);
 		}
 
@@ -430,8 +510,8 @@ class Abilities {
 	/**
 	 * Callback for reindex ability.
 	 *
-	 * @param array|null $input Ability input.
-	 * @return array|\WP_Error
+	 * @param array<string, mixed>|null $input Ability input.
+	 * @return array<string, mixed>|\WP_Error
 	 */
 	public static function execute_reindex( ?array $input = null ): array|\WP_Error {
 		$force = is_array( $input ) && isset( $input['force'] )
@@ -490,8 +570,8 @@ class Abilities {
 	 *
 	 * @since 0.2.0
 	 *
-	 * @param array|null $input Ability input with 'provider' and 'model'.
-	 * @return array|\WP_Error The stored settings, or the probe error.
+	 * @param array<string, mixed>|null $input Ability input with 'provider' and 'model'.
+	 * @return array<string, mixed>|\WP_Error The stored settings, or the probe error.
 	 */
 	public static function execute_select_model( ?array $input = null ): array|\WP_Error {
 		$provider = sanitize_text_field( (string) ( $input['provider'] ?? '' ) );

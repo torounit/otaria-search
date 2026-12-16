@@ -87,8 +87,8 @@ class Search {
 			return;
 		}
 
-		$search_term = $query->get( 's' );
-		if ( empty( $search_term ) ) {
+		$search_term = $this->get_search_term( $query );
+		if ( '' === $search_term ) {
 			return;
 		}
 
@@ -103,7 +103,7 @@ class Search {
 		$ids        = $this->repository->search_similar( $result[0]->getValues(), $post_types, $thresholds['max_distance'], self::MAX_RESULTS, $thresholds['max_relative_distance'] );
 
 		if ( Settings::is_hybrid() ) {
-			$ids = Rank_Fusion::fuse( array( $ids, $this->search_like( $search_term, $post_types, self::MAX_RESULTS ) ), self::RRF_K );
+			$ids = Rank_Fusion::fuse( array( $ids, self::search_like( $search_term, $post_types, self::MAX_RESULTS ) ), self::RRF_K );
 		}
 
 		if ( empty( $ids ) ) {
@@ -119,6 +119,33 @@ class Search {
 		if ( ! is_user_logged_in() ) {
 			$query->set( 'has_password', false );
 		}
+	}
+
+	/**
+	 * The main query's search term, normalized the way core's WP_Query::parse_search() does.
+	 *
+	 * The 's' query var is slashed (wp_magic_quotes()), and from a /search/
+	 * permalink still percent-encoded: core urlencodes rewrite matches and
+	 * decodes them again only in parse_search(), after pre_get_posts.
+	 *
+	 * @since 0.5.3
+	 *
+	 * @param \WP_Query $query The main query.
+	 * @return string The search term as the visitor typed it.
+	 */
+	private function get_search_term( \WP_Query $query ): string {
+		$search_term = $query->get( 's' );
+		if ( ! is_string( $search_term ) ) {
+			return '';
+		}
+
+		$search_term = stripslashes( $search_term );
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read only to mirror core's check.
+		if ( empty( $_GET['s'] ) ) {
+			$search_term = urldecode( $search_term );
+		}
+
+		return str_replace( array( "\r", "\n" ), '', $search_term );
 	}
 
 	/**
@@ -215,18 +242,21 @@ class Search {
 	 * Run WordPress's default LIKE search.
 	 *
 	 * This is not the main query, so it does not re-enter rewrite_search_query().
+	 * WP_Query unslashes 's', so the term goes in slashed. The search preview
+	 * calls it too, to fuse the same LIKE ranking.
 	 *
 	 * @since 0.2.0
+	 * @since 0.6.0 Public and static, for the search preview.
 	 *
-	 * @param string   $search_term Search term.
+	 * @param string   $search_term Search term, unslashed.
 	 * @param string[] $post_types  Post types to include.
 	 * @param int      $limit       Maximum number of results.
 	 * @return int[] Post IDs ordered by WordPress's search relevance.
 	 */
-	private function search_like( string $search_term, array $post_types, int $limit ): array {
+	public static function search_like( string $search_term, array $post_types, int $limit ): array {
 		$like_query = new \WP_Query(
 			array(
-				's'                  => $search_term,
+				's'                  => wp_slash( $search_term ),
 				'post_type'          => $post_types,
 				'posts_per_page'     => $limit,
 				'fields'             => 'ids',
@@ -236,7 +266,10 @@ class Search {
 			)
 		);
 
-		return array_map( 'intval', $like_query->posts );
+		return array_map(
+			static fn( $post ): int => $post instanceof \WP_Post ? $post->ID : (int) $post,
+			$like_query->posts
+		);
 	}
 
 	/**

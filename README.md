@@ -5,7 +5,7 @@ Donate link: https://www.paypal.me/torounit
 Tags: search, semantic search, vector search, ai, mariadb  
 Requires at least: 7.2  
 Tested up to: 7.2  
-Stable tag: 0.5.0  
+Stable tag: 0.5.3  
 Requires PHP: 8.2  
 License: GPLv2 or later  
 License URI: https://www.gnu.org/licenses/gpl-2.0.html  
@@ -23,7 +23,7 @@ GitHub: [https://github.com/torounit/otaria-search](https://github.com/torounit/
 ### Features
 
 * Indexes posts automatically when they are published, updated or deleted
-* Search thresholds per model, with a preview of the nearest posts and their distances
+* Search thresholds per model, with a live preview of the search results and their distances
 * Choose which post types are indexed
 * Query and document prefixes for models that need them
 * WP-CLI command to reindex all posts
@@ -58,7 +58,7 @@ Search falls back to the standard WordPress search, and indexing is retried on t
 
 ### How do I tune the search results?
 
-In the **Search** section of **Settings > Otaria Search**, set the maximum distance from the search term and the maximum distance behind the best match. Suitable values depend on the model, so use the preview to see the nearest posts and their distances before saving.
+In the **Search** section of **Settings > Otaria Search**, set the maximum distance from the search term and the maximum distance behind the best match. Suitable values depend on the model, so use the preview, which lists the search results and their distances as you change the thresholds or turn hybrid search on and off, before saving.
 
 ### What happens when I switch to another embedding model?
 
@@ -94,6 +94,22 @@ The embeddings table and all of the plugin's settings.
 ### Unreleased
 
 * Hybrid search now also finds posts by the names of their categories, tags and other public taxonomy terms.
+* The settings page shows the progress of a running Reindex and announces when it has finished.
+* The search preview updates as you type and change the settings, follows the unsaved hybrid search setting, and lists the posts in the order the search returns them.
+* Force reindex and recreating the table after a dimension change are confirmed in a dialog instead of a checkbox.
+
+### 0.5.3
+
+* Semantic search now works on `/search/` permalinks. Search terms with non-ASCII characters, spaces or symbols reached the embedding and the hybrid keyword search still percent-encoded there.
+* Quotes and apostrophes in the search term no longer reach the embedding with backslashes added.
+
+### 0.5.2
+
+* Saving search, prefix, post type and indexing settings on the settings page no longer fails with "Abilities that perform destructive actions require DELETE method."
+
+### 0.5.1
+
+* Debug messages now follow `WP_DEBUG_LOG`. They were written to `wp-content/debug.log` even when it was off.
 
 ### 0.5.0
 

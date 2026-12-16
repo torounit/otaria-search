@@ -103,7 +103,7 @@ One row per chunk: `post_id`, `chunk_index`, `post_type`, `dimensions`,
 | `includes/Settings.php`      | The settings option: getters with defaults, `get_embedding_key()`, `update()`, `sanitize_settings()`. |
 | `includes/Repository.php`    | `$wpdb` wrapper: replace/delete chunks, `search_similar()`, vector serialization. |
 | `includes/Model_Catalog.php` | Lists models the AI Client registry reports as embedding-capable.             |
-| `includes/Abilities.php`     | Abilities used by the admin UI: `get-status`, `reindex`, `select-model`, `update-settings`, `preview-search`. |
+| `includes/Abilities.php`     | Abilities used by the admin UI: `get-status`, `get-progress` (polled while a Reindex runs), `reindex`, `select-model`, `update-settings`, `preview-search`. |
 | `includes/Content_Hash.php`  | `content_hash` computation.                                                    |
 | `includes/Content_Text.php`  | Post HTML to plain text: keep image alt text, strip tags, decode entities.     |
 | `includes/Chunker.php`       | Split plain text with overlap, prepend title.                                  |
@@ -126,6 +126,11 @@ One row per chunk: `post_id`, `chunk_index`, `post_type`, `dimensions`,
    `d <= best + max_relative_distance`, slice to `max_results`
    (`Search::MAX_RESULTS` = 200).
 
+The search term is normalized as core's `WP_Query::parse_search()` does it,
+which runs only after `pre_get_posts`: `stripslashes()`, then `urldecode()`
+when `$_GET['s']` is empty (a `/search/` permalink, whose rewrite match core
+leaves percent-encoded). The LIKE sub-query gets it `wp_slash()`ed back.
+
 With hybrid on, the vector ranking and the LIKE ranking (up to `max_results`)
 are fused: score = `Σ 1 / (k + rank)`, `k` = `Search::RRF_K` (60). Posts found
 by both rank first; ties keep vector order.
@@ -145,6 +150,10 @@ matches term names: `Search::match_term_names()` extends core's clause on
   matching (the tests catch it); exclusion words (`-word`) are never extended.
 - Lexical only: term names are not embedded, so they do not match with hybrid
   off, by meaning, or in the default search used on an embedding error.
+
+`preview-search` ranks the same way (`Search::search_like()` is shared), with
+thresholds and `hybrid` taken from its input so the admin page can preview
+unsaved values: the results in search order, then the nearest posts left out.
 
 ## Chunking
 
@@ -219,12 +228,13 @@ Work in red → green → refactor cycles; no production code without a failing
 test that demands it. Commit after each green-and-clean cycle.
 
 ```bash
-npm run test:php:base  # fast (recommended; requires wp-env)
-npm run test:php       # full suite
-npm run lint:php       # PHPCS (lint:php:fix = PHPCBF; requires wp-env)
-npm run lint:js        # ESLint + Prettier (lint:js:fix)
-npm run typecheck      # tsc --noEmit
-npm run plugin-check   # Plugin Check (requires the default wp-env)
+pnpm run test:php:base  # fast (recommended; requires wp-env)
+pnpm run test:php       # full suite
+pnpm run lint:php       # PHPCS (lint:php:fix = PHPCBF; requires wp-env)
+pnpm run lint:phpstan   # PHPStan level 7 (requires wp-env; `composer phpstan` on the host)
+pnpm run lint:js        # ESLint + Prettier (lint:js:fix)
+pnpm run typecheck      # tsc --noEmit
+pnpm run plugin-check   # Plugin Check (requires the default wp-env)
 ```
 
 - **Unit tests** (`tests/phpunit/unit/`): pure PHP, no WordPress, no wp-env.
@@ -234,16 +244,21 @@ npm run plugin-check   # Plugin Check (requires the default wp-env)
   and set output via `Fake_Embedding_Provider::$vector`. Simulate provider
   failure with `wp_ai_client_prevent_embedding`. Never call a real LLM.
 - Test files are named `*_Test.php`.
-- The husky pre-commit hook runs lint-staged (PHPCBF/PHPCS on the host via
-  `vendor/bin`, Prettier, ESLint, `tsc`, `lint:pkg-json`), so it needs local
-  PHP and `composer install`.
+- **PHPStan** (`phpstan.neon.dist`) covers the shipped PHP, not the tests.
+  `tests/phpstan/stubs/` declares only the APIs the plugin calls that
+  wordpress-stubs lacks: WP-CLI, and core's embedding API (delete that stub once
+  wordpress-stubs covers 7.2). Fix errors rather than adding a baseline; a
+  `@phpstan-ignore` names the identifier and the reason.
+- The husky pre-commit hook runs lint-staged (PHPCBF/PHPCS and PHPStan on the
+  host, Prettier, ESLint, `tsc`, `lint:pkg-json`), so it needs local PHP,
+  Composer and `composer install`.
 
 ## README, CI and releases
 
 - `README.md` is the WordPress.org readme, for site owners. Developer docs go
   here. Record user-visible changes under `### Unreleased` in its Changelog.
-- `lint.yml` and `test.yml` run on PRs and pushes to `main` (Markdown-only
-  changes skipped). `plugin-check.yml` runs Plugin Check on the same events,
+- `lint.yml` (PHPStan included) and `test.yml` run on PRs and pushes to `main`
+  (Markdown-only changes skipped). `plugin-check.yml` runs Plugin Check on the same events,
   plus changes to `README.md`, which it validates: on the plugin as
   `.distignore` ships it, `build/` included. It fails on errors only. All
   three also gate releases.
@@ -253,7 +268,7 @@ npm run plugin-check   # Plugin Check (requires the default wp-env)
 - `.distignore` decides what ships (`build/`, production `vendor/` and
   `composer.json`, not `src/` or `routes/`); `.gitattributes` `export-ignore`
   shapes GitHub source archives. `.pcpignore` mirrors `.distignore` for
-  local Plugin Check (`npm run plugin-check`, or the admin page's "Use
+  local Plugin Check (`pnpm run plugin-check`, or the admin page's "Use
   .pcpignore custom exclusions"), so it scans what ships, `build/` included;
   its paths are root-anchored and directories end in `/`. Keep the three in
   step when adding files.
