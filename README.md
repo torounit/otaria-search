@@ -5,7 +5,7 @@ Donate link: https://www.paypal.me/torounit
 Tags: search, semantic search, vector search, ai, mariadb  
 Requires at least: 7.2  
 Tested up to: 7.2  
-Stable tag: 0.5.2  
+Stable tag: 0.5.3  
 Requires PHP: 8.2  
 License: GPLv2 or later  
 License URI: https://www.gnu.org/licenses/gpl-2.0.html  
@@ -91,7 +91,7 @@ The embeddings table and all of the plugin's settings.
 
 ## Changelog
 
-### Unreleased
+### 0.5.3
 
 * Semantic search now works on `/search/` permalinks. Search terms with non-ASCII characters, spaces or symbols reached the embedding and the hybrid keyword search still percent-encoded there.
 * Quotes and apostrophes in the search term no longer reach the embedding with backslashes added.
