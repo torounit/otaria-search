@@ -126,6 +126,11 @@ One row per chunk: `post_id`, `chunk_index`, `post_type`, `dimensions`,
    `d <= best + max_relative_distance`, slice to `max_results`
    (`Search::MAX_RESULTS` = 200).
 
+The search term is normalized as core's `WP_Query::parse_search()` does it,
+which runs only after `pre_get_posts`: `stripslashes()`, then `urldecode()`
+when `$_GET['s']` is empty (a `/search/` permalink, whose rewrite match core
+leaves percent-encoded). The LIKE sub-query gets it `wp_slash()`ed back.
+
 With hybrid on, the vector ranking and the LIKE ranking (up to `max_results`)
 are fused: score = `Σ 1 / (k + rank)`, `k` = `Search::RRF_K` (60). Posts found
 by both rank first; ties keep vector order.
