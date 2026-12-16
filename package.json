@@ -17,7 +17,6 @@
 		"url": "https://github.com/torounit/otaria-search.git"
 	},
 	"bugs": "https://github.com/torounit/otaria-search/issues",
-	"packageManager": "pnpm@12.29.0",
 	"private": true,
 	"wpPlugin": {
 		"name": "otaria_search",
@@ -28,8 +27,9 @@
 	},
 	"engines": {
 		"node": ">=24",
-		"npm": ">=10.9.4"
+		"pnpm": ">=11"
 	},
+	"packageManager": "pnpm@12.29.0",
 	"dependencies": {
 		"@wordpress/admin-ui": "^3.2.0",
 		"@wordpress/api-fetch": "^8.2.0",
@@ -90,9 +90,5 @@
 			"sh -c 'pnpm run typecheck' --"
 		],
 		"package.json": "sh -c 'pnpm run lint:pkg-json' --"
-	},
-	"overrides": {
-		"react": "^18.3.1",
-		"react-dom": "^18.3.1"
 	}
 }

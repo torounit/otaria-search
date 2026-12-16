@@ -211,14 +211,21 @@ builder class, so raise it only for `WP_AI_Client_Embedding_Builder`) and
 Work in red → green → refactor cycles; no production code without a failing
 test that demands it. Commit after each green-and-clean cycle.
 
+Node packages are managed with **pnpm** (version pinned in `package.json`'s
+`packageManager`). pnpm only exposes declared dependencies, so anything a
+config file imports (e.g. `@wordpress/eslint-plugin`, `prettier` as
+`wp-prettier`) must be a direct devDependency. Dependency install scripts are
+opt-in through `allowBuilds` in `pnpm-workspace.yaml`, which also holds the
+`overrides`.
+
 ```bash
-pnpm run test:php:base  # fast (recommended; requires wp-env)
-pnpm run test:php       # full suite
-pnpm run lint:php       # PHPCS (lint:php:fix = PHPCBF; requires wp-env)
-pnpm run lint:phpstan   # PHPStan level 7 (requires wp-env; `composer phpstan` on the host)
-pnpm run lint:js        # ESLint + Prettier (lint:js:fix)
-pnpm run typecheck      # tsc --noEmit
-pnpm run plugin-check   # Plugin Check (requires the default wp-env)
+pnpm run test:php:base # fast (recommended; requires wp-env)
+pnpm run test:php      # full suite
+pnpm run lint:php      # PHPCS (lint:php:fix = PHPCBF; requires wp-env)
+pnpm run lint:phpstan  # PHPStan level 7 (requires wp-env; `composer phpstan` on the host)
+pnpm run lint:js       # ESLint + Prettier (lint:js:fix)
+pnpm run typecheck     # tsc --noEmit
+pnpm run plugin-check  # Plugin Check (requires the default wp-env)
 ```
 
 - **Unit tests** (`tests/phpunit/unit/`): pure PHP, no WordPress, no wp-env.

@@ -84,8 +84,8 @@ Version bumps go through a pull request, because `main` only accepts changes via
   the version must be `1.2.3` (prereleases are not supported), and `README.md` needs a
   `### Unreleased` section with entries.
 - `bin/check-version.sh <version>` checks that the files and the changelog are ready, and that no
-  `### Unreleased` heading is left. CI runs it on the release PR ("Check Release Version") and
-  when drafting with `--untagged`, which also refuses a version whose tag already exists, and
-  when publishing. Run it locally after bumping.
+  `### Unreleased` heading is left. CI runs it on the release PR
+  ("Check Release Version") and when drafting with `--untagged`, which also refuses a version
+  whose tag already exists, and when publishing. Run it locally after bumping.
 - Do not edit version numbers in `otaria-search.php`, `package.json`, or the `Stable tag:` field
   by hand — use `bin/bump-version.sh`, so the files don't drift apart.
