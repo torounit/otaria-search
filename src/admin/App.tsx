@@ -50,6 +50,7 @@ function normalizeStatusResponse( raw: unknown ): StatusResponse {
 		thresholds: resolved?.thresholds ?? DEFAULT_THRESHOLDS,
 		default_thresholds: resolved?.default_thresholds ?? DEFAULT_THRESHOLDS,
 		hybrid: resolved?.hybrid ?? true,
+		match_term_names: resolved?.match_term_names ?? true,
 		exclude_password_protected:
 			resolved?.exclude_password_protected ?? true,
 		post_types: resolved?.post_types ?? [],
@@ -235,6 +236,8 @@ export function VectorSearchApp() {
 								settings={ {
 									...status.data.thresholds,
 									hybrid: status.data.hybrid,
+									match_term_names:
+										status.data.match_term_names,
 								} }
 								defaults={ status.data.default_thresholds }
 								onSaved={ () =>

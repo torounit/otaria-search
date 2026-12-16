@@ -191,7 +191,7 @@ class Abilities {
 			self::ABILITY_UPDATE_SETTINGS,
 			array(
 				'label'               => __( 'Update Settings', 'otaria-search' ),
-				'description'         => __( 'Changes the given settings and keeps the others: search thresholds, hybrid search, indexed post types, embedding prefixes and whether password-protected posts are indexed. Null resets a setting to its default. Deselected post types are removed from the index. Returns the settings in effect, the added post types, and reindex_required when a Reindex is needed to apply the change.', 'otaria-search' ),
+				'description'         => __( 'Changes the given settings and keeps the others: search thresholds, hybrid search, term name matching, indexed post types, embedding prefixes and whether password-protected posts are indexed. Null resets a setting to its default. Deselected post types are removed from the index. Returns the settings in effect, the added post types, and reindex_required when a Reindex is needed to apply the change.', 'otaria-search' ),
 				'category'            => self::CATEGORY_SLUG,
 				'meta'                => array(
 					'show_in_rest' => true,
@@ -249,6 +249,10 @@ class Abilities {
 							'type'        => array( 'boolean', 'null' ),
 							'description' => __( 'Hybrid search to preview; defaults to the saved value.', 'otaria-search' ),
 						),
+						'match_term_names'      => array(
+							'type'        => array( 'boolean', 'null' ),
+							'description' => __( 'Term name matching to preview; defaults to the saved value.', 'otaria-search' ),
+						),
 					),
 				),
 				'execute_callback'    => array( __CLASS__, 'execute_preview_search' ),
@@ -296,6 +300,10 @@ class Abilities {
 			'hybrid'                     => array(
 				'type'        => array( 'boolean', 'null' ),
 				'description' => __( 'Fuse vector results with the LIKE search results.', 'otaria-search' ),
+			),
+			'match_term_names'           => array(
+				'type'        => array( 'boolean', 'null' ),
+				'description' => __( 'In hybrid search, also match the names of categories, tags and other public taxonomy terms.', 'otaria-search' ),
 			),
 			'post_types'                 => array(
 				'type'        => array( 'array', 'null' ),
@@ -358,6 +366,7 @@ class Abilities {
 			'thresholds'                 => Settings::get_thresholds(),
 			'default_thresholds'         => Settings::DEFAULT_THRESHOLDS,
 			'hybrid'                     => Settings::is_hybrid(),
+			'match_term_names'           => Settings::matches_term_names(),
 			'exclude_password_protected' => Settings::excludes_password_protected(),
 			'post_types'                 => Settings::get_post_types(),
 			'prefixes'                   => Settings::get_prefixes(),
@@ -415,6 +424,7 @@ class Abilities {
 
 		return Settings::get_thresholds() + Settings::get_prefixes() + array(
 			'hybrid'                     => Settings::is_hybrid(),
+			'match_term_names'           => Settings::matches_term_names(),
 			'post_types'                 => $post_types,
 			'exclude_password_protected' => $exclude,
 			'added_post_types'           => $added,
@@ -454,14 +464,14 @@ class Abilities {
 	 * Callback for preview-search ability.
 	 *
 	 * Ranks posts the way Search::rewrite_search_query() does, with the given
-	 * thresholds and hybrid setting: the posts the search returns come first,
+	 * thresholds, hybrid and term name settings: the posts the search returns come first,
 	 * in its order, followed by the nearest posts it leaves out, up to
 	 * PREVIEW_LIMIT in all.
 	 *
 	 * @since 0.2.0
-	 * @since 0.6.0 Accepts hybrid; lists the results in search order and marks those found by the term.
+	 * @since 0.6.0 Accepts hybrid and match_term_names; lists the results in search order and marks those found by the term.
 	 *
-	 * @param array<string, mixed>|null $input Ability input with 'query', and optional thresholds and hybrid.
+	 * @param array<string, mixed>|null $input Ability input with 'query', and optional thresholds, hybrid and match_term_names.
 	 * @return array<string, mixed>|\WP_Error Results, or the embedding error.
 	 */
 	public static function execute_preview_search( ?array $input = null ): array|\WP_Error {
@@ -477,14 +487,15 @@ class Abilities {
 				$thresholds[ $key ] = (float) $input[ $key ];
 			}
 		}
-		$hybrid = isset( $input['hybrid'] ) ? (bool) $input['hybrid'] : Settings::is_hybrid();
+		$hybrid           = isset( $input['hybrid'] ) ? (bool) $input['hybrid'] : Settings::is_hybrid();
+		$match_term_names = isset( $input['match_term_names'] ) ? (bool) $input['match_term_names'] : Settings::matches_term_names();
 
 		$post_types = Settings::get_post_types();
 		$distances  = ( new Repository() )->nearest_posts( $result[0]->getValues(), $post_types, Search::MAX_RESULTS );
 		$ids        = array_keys( Repository::filter_by_distance( $distances, $thresholds['max_distance'], $thresholds['max_relative_distance'] ) );
 		$lexical    = array();
 		if ( $hybrid ) {
-			$lexical = Search::search_like( $query, $post_types, Search::MAX_RESULTS );
+			$lexical = Search::search_like( $query, $post_types, Search::MAX_RESULTS, $match_term_names );
 			$ids     = Rank_Fusion::fuse( array( $ids, $lexical ), Search::RRF_K );
 		}
 

@@ -27,6 +27,7 @@ export interface StatusResponse {
 	thresholds: Thresholds;
 	default_thresholds: Thresholds;
 	hybrid: boolean;
+	match_term_names: boolean;
 	post_types: string[];
 	available_post_types: AvailablePostType[];
 	prefixes: Prefixes;
@@ -50,6 +51,8 @@ export interface Thresholds {
 
 export interface SearchSettings extends Thresholds {
 	hybrid: boolean;
+	// Whether hybrid search also matches the names of a post's terms.
+	match_term_names: boolean;
 }
 
 // Response of the update-settings ability: the settings now in effect.
@@ -67,7 +70,7 @@ export interface PreviewResult {
 	distance: number | null;
 	// Whether the post is in the search results.
 	included: boolean;
-	// Whether hybrid search's LIKE search found the post.
+	// Whether hybrid search's LIKE search found the post, by its text or a term name.
 	lexical: boolean;
 }
 

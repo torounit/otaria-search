@@ -127,6 +127,25 @@ class Settings_Test extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Term name matching is stored as a boolean only.
+	 */
+	public function test_settings_sanitize_stores_match_term_names_as_bool(): void {
+		$this->assertFalse( Settings::sanitize_settings( array( 'match_term_names' => false ) )['match_term_names'] );
+		$this->assertArrayNotHasKey( 'match_term_names', Settings::sanitize_settings( array( 'match_term_names' => 'no' ) ) );
+	}
+
+	/**
+	 * Term names are matched unless that has been turned off.
+	 */
+	public function test_matches_term_names_defaults_to_true(): void {
+		$this->assertTrue( Settings::matches_term_names() );
+
+		update_option( self::SETTINGS_OPTION, array( 'match_term_names' => false ) );
+
+		$this->assertFalse( Settings::matches_term_names() );
+	}
+
+	/**
 	 * Hybrid search is on unless it has been turned off.
 	 */
 	public function test_is_hybrid_defaults_to_true(): void {

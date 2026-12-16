@@ -473,6 +473,15 @@ class Search_Test extends \WP_UnitTestCase {
 		$this->assertNotContains( $in_category, $this->search_ids( 'Gizmology' ) );
 	}
 
+	/** With term name matching turned off, hybrid search matches the text only. */
+	public function test_hybrid_does_not_match_term_names_when_turned_off(): void {
+		$in_category = $this->create_post_in_term( 'Soup', 'Gizmology', 'category' );
+		Settings::update( array( 'match_term_names' => false ) );
+
+		$this->assertNotContains( $in_category, $this->search_ids( 'Gizmology' ) );
+		$this->assertContains( $in_category, $this->search_ids( 'Soup' ) );
+	}
+
 	/** Term name matching affects only the plugin's own LIKE search. */
 	public function test_term_name_matching_does_not_leak_into_other_queries(): void {
 		$this->create_post_in_term( 'Soup', 'Gizmology', 'category' );

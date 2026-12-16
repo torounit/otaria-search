@@ -33,7 +33,8 @@ class Search {
 	const QUERY_VAR = 'otaria_search';
 
 	/**
-	 * Query var that marks the plugin's own LIKE search, fused in hybrid mode.
+	 * Query var that marks the plugin's own LIKE search, fused in hybrid mode,
+	 * as one that also matches term names.
 	 *
 	 * @since 0.6.0
 	 */
@@ -103,7 +104,7 @@ class Search {
 		$ids        = $this->repository->search_similar( $result[0]->getValues(), $post_types, $thresholds['max_distance'], self::MAX_RESULTS, $thresholds['max_relative_distance'] );
 
 		if ( Settings::is_hybrid() ) {
-			$ids = Rank_Fusion::fuse( array( $ids, self::search_like( $search_term, $post_types, self::MAX_RESULTS ) ), self::RRF_K );
+			$ids = Rank_Fusion::fuse( array( $ids, self::search_like( $search_term, $post_types, self::MAX_RESULTS, Settings::matches_term_names() ) ), self::RRF_K );
 		}
 
 		if ( empty( $ids ) ) {
@@ -166,7 +167,8 @@ class Search {
 	}
 
 	/**
-	 * Let each search word of the plugin's LIKE search also match a term name.
+	 * Let each search word of the plugin's LIKE search also match a term name,
+	 * when that search asks for it.
 	 *
 	 * Core's clause is kept and extended, so its exclusion words, search
 	 * columns and password check stay as they are. Per word, the term name
@@ -246,14 +248,15 @@ class Search {
 	 * calls it too, to fuse the same LIKE ranking.
 	 *
 	 * @since 0.2.0
-	 * @since 0.6.0 Public and static, for the search preview.
+	 * @since 0.6.0 Public and static, for the search preview. Takes $match_term_names.
 	 *
-	 * @param string   $search_term Search term, unslashed.
-	 * @param string[] $post_types  Post types to include.
-	 * @param int      $limit       Maximum number of results.
+	 * @param string   $search_term      Search term, unslashed.
+	 * @param string[] $post_types       Post types to include.
+	 * @param int      $limit            Maximum number of results.
+	 * @param bool     $match_term_names Whether a search word may also match the name of a post's term.
 	 * @return int[] Post IDs ordered by WordPress's search relevance.
 	 */
-	public static function search_like( string $search_term, array $post_types, int $limit ): array {
+	public static function search_like( string $search_term, array $post_types, int $limit, bool $match_term_names ): array {
 		$like_query = new \WP_Query(
 			array(
 				's'                  => wp_slash( $search_term ),
@@ -262,7 +265,7 @@ class Search {
 				'fields'             => 'ids',
 				'orderby'            => 'relevance',
 				'no_found_rows'      => true,
-				self::LIKE_QUERY_VAR => true,
+				self::LIKE_QUERY_VAR => $match_term_names,
 			)
 		);
 
