@@ -52,14 +52,11 @@
 		"@wordpress/theme": "^5.0.0",
 		"husky": "^9.1.7",
 		"lint-staged": "^17.6.0",
-		"npm-run-all": "^4.1.5",
 		"prettier": "npm:wp-prettier@^3.9.6",
 		"typescript": "^6.0.3"
 	},
 	"scripts": {
-		"build:routes": "wp-build",
-		"build": "pnpm run build:routes",
-		"format": "wp-scripts format",
+		"build": "wp-build",
 		"lint:js:fix": "wp-scripts lint-js --fix",
 		"lint:js": "wp-scripts lint-js",
 		"lint:pkg-json": "wp-scripts lint-pkg-json ./package.json",
@@ -67,15 +64,11 @@
 		"lint:phpstan": "wp-env --config=.wp-env.test.json run cli --env-cwd=wp-content/plugins/otaria-search composer run-script phpstan",
 		"lint:php": "wp-env --config=.wp-env.test.json run cli --env-cwd=wp-content/plugins/otaria-search composer run-script lint",
 		"plugin-check": "bin/plugin-check.sh",
-		"start:routes": "wp-build --watch",
-		"start": "pnpm run start:routes",
-		"test:php": "npm-run-all test:php:setup test:php:base",
-		"test:php:setup": "wp-env --config=.wp-env.test.json start",
+		"start": "wp-build --watch",
+		"test:php": "wp-env --config=.wp-env.test.json start && pnpm run test:php:base",
 		"test:php:base": "wp-env --config=.wp-env.test.json run --env-cwd='wp-content/plugins/otaria-search' wordpress vendor/bin/phpunit -c phpunit.xml.dist",
 		"typecheck": "tsc --noEmit",
 		"wp-env": "wp-env",
-		"wp-env:cli": "wp-env run cli --env-cwd=wp-content/plugins/otaria-search",
-		"wp-env:test": "wp-env --config=.wp-env.test.json",
 		"prepare": "husky"
 	},
 	"lint-staged": {
