@@ -16,20 +16,24 @@ jobs:
         steps:
             - uses: actions/checkout@v7
 
+            # Installs the version in package.json's packageManager.
+            - name: Setup pnpm
+              uses: pnpm/action-setup@v6
+
             - name: Setup Node.js
               uses: actions/setup-node@v7
               with:
                   node-version-file: .node-version
-                  cache: npm
+                  cache: pnpm
 
             - name: Install Node dependencies
-              run: npm ci
+              run: pnpm install --frozen-lockfile
 
             - name: Run JS lint
-              run: npm run lint:js
+              run: pnpm run lint:js
 
             - name: Run package.json lint
-              run: npm run lint:pkg-json
+              run: pnpm run lint:pkg-json
 
     lint-php:
         name: Lint PHP
@@ -71,14 +75,18 @@ jobs:
         steps:
             - uses: actions/checkout@v7
 
+            # Installs the version in package.json's packageManager.
+            - name: Setup pnpm
+              uses: pnpm/action-setup@v6
+
             - name: Setup Node.js
               uses: actions/setup-node@v7
               with:
                   node-version-file: .node-version
-                  cache: npm
+                  cache: pnpm
 
             - name: Install Node dependencies
-              run: npm ci
+              run: pnpm install --frozen-lockfile
 
             - name: Run type check
-              run: npm run typecheck
+              run: pnpm run typecheck

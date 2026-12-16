@@ -33,7 +33,8 @@ AGENTS.md
 CLAUDE.md
 composer.lock
 eslint.config.mjs
-package-lock.json
+pnpm-lock.yaml
+pnpm-workspace.yaml
 package.json
 phpcs.xml.dist
 phpstan.neon.dist

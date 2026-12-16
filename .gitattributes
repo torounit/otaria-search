@@ -18,7 +18,8 @@ phpstan.neon.dist export-ignore
 eslint.config.mjs export-ignore
 tsconfig.json export-ignore
 package.json export-ignore
-package-lock.json export-ignore
+pnpm-lock.yaml export-ignore
+pnpm-workspace.yaml export-ignore
 AGENTS.md export-ignore
 CLAUDE.md export-ignore
 /.claude export-ignore

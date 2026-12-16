@@ -34,9 +34,9 @@ elif ! grep -qxF "### ${version}" README.md; then
 	exit 1
 fi
 
-# Update package.json and package-lock.json without creating a git commit or tag.
+# Update package.json without creating a git commit or tag (pnpm-lock.yaml holds no version).
 # It runs first, since it is the step that can fail; nothing else has changed yet.
-npm version "${version}" --no-git-tag-version --allow-same-version
+pnpm version "${version}" --no-git-tag-version --no-git-checks --allow-same-version
 
 # Preserve the existing header alignment, only replace the value.
 sed -i.bak -E "s/^( \* Version: *).*/\1${version}/" "${PLUGIN_FILE}"

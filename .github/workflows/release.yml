@@ -47,11 +47,15 @@ jobs:
             - name: Checkout code
               uses: actions/checkout@v7
 
+            # Installs the version in package.json's packageManager.
+            - name: Setup pnpm
+              uses: pnpm/action-setup@v6
+
             - name: Setup Node.js
               uses: actions/setup-node@v7
               with:
                   node-version-file: .node-version
-                  cache: npm
+                  cache: pnpm
 
             - name: Setup PHP
               uses: shivammathur/setup-php@v2
@@ -59,7 +63,7 @@ jobs:
                   php-version: '8.2'
 
             - name: Install Node dependencies and build
-              run: npm ci && npm run build
+              run: pnpm install --frozen-lockfile && pnpm run build
 
             - name: Install Composer production dependencies
               run: composer install --no-dev --no-progress --no-interaction --optimize-autoloader

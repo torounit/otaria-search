@@ -1,0 +1,11 @@
+overrides:
+    react: ^18.3.1
+    react-dom: ^18.3.1
+
+# None of these need their install script: @parcel/watcher and
+# fs-ext-extra-prebuilt ship prebuilt binaries, core-js only prints a banner.
+allowBuilds:
+    '@parcel/watcher': false
+    core-js: false
+    core-js-pure: false
+    fs-ext-extra-prebuilt: false
