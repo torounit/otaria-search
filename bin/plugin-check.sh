@@ -9,4 +9,4 @@ set -e
 
 cd "$(dirname "$0")/.."
 
-npx @wordpress/env run cli wp plugin check otaria-search --use-pcpignore "$@"
+pnpm exec wp-env run cli wp plugin check otaria-search --use-pcpignore "$@"
