@@ -1,8 +1,10 @@
 import apiFetch from '@wordpress/api-fetch';
 import { Notice, Spinner } from '@wordpress/components';
+import { useDispatch } from '@wordpress/data';
 import { useEffect, useState } from '@wordpress/element';
-import { __ } from '@wordpress/i18n';
+import { __, _n, sprintf } from '@wordpress/i18n';
 import { Page } from '@wordpress/admin-ui';
+import { store as noticesStore } from '@wordpress/notices';
 import { Stack } from '@wordpress/ui';
 import { IndexSettingsSection } from './IndexSettingsSection';
 import { ModelSelector } from './ModelSelector';
@@ -12,13 +14,17 @@ import { ReindexSection } from './ReindexSection';
 import { SearchSection } from './SearchSection';
 import { StatusSection } from './StatusSection';
 import { unwrapAbilityResponse } from './ability';
-import type { StatusResponse, Thresholds } from './types';
+import type { ProgressResponse, StatusResponse, Thresholds } from './types';
 
 // Mirrors Settings::DEFAULT_THRESHOLDS, for responses that lack them.
 const DEFAULT_THRESHOLDS: Thresholds = {
 	max_distance: 0.65,
 	max_relative_distance: 0.1,
 };
+
+// How often a running Reindex is polled. Each request also lets WP-Cron run
+// the next batch.
+const PROGRESS_POLL_MS = 3000;
 
 type AppStatus =
 	| { phase: 'loading' }
@@ -61,8 +67,11 @@ export function VectorSearchApp() {
 		null
 	);
 
+	const { createSuccessNotice } = useDispatch( noticesStore );
+
+	// Shows the spinner only on the first load: a refresh keeps the sections
+	// mounted, so their unsaved input and the preview stay.
 	async function loadStatus() {
-		setStatus( { phase: 'loading' } );
 		try {
 			const data = await apiFetch( {
 				path: '/wp-abilities/v1/abilities/otaria-search/get-status/run',
@@ -83,6 +92,68 @@ export function VectorSearchApp() {
 	useEffect( () => {
 		void loadStatus();
 	}, [] );
+
+	const isRunning = status.phase === 'ready' && status.data.progress !== null;
+
+	// Poll a running Reindex, and announce when it finishes.
+	useEffect( () => {
+		if ( ! isRunning ) {
+			return;
+		}
+
+		let cancelled = false;
+		let timer: ReturnType< typeof setTimeout >;
+
+		async function poll() {
+			try {
+				const { progress, indexed } =
+					unwrapAbilityResponse< ProgressResponse >(
+						await apiFetch( {
+							path: '/wp-abilities/v1/abilities/otaria-search/get-progress/run',
+						} )
+					);
+				if ( cancelled ) {
+					return;
+				}
+				setStatus( ( current ) =>
+					current.phase === 'ready'
+						? {
+								...current,
+								data: { ...current.data, progress, indexed },
+							}
+						: current
+				);
+				if ( progress === null ) {
+					void createSuccessNotice(
+						sprintf(
+							/* translators: %d: Number of indexed posts. */
+							_n(
+								'Reindex finished. %d post is indexed.',
+								'Reindex finished. %d posts are indexed.',
+								indexed,
+								'otaria-search'
+							),
+							indexed
+						),
+						{ type: 'snackbar' }
+					);
+					return;
+				}
+			} catch {
+				// Keep polling: a failed request is retried on the next tick.
+			}
+			if ( ! cancelled ) {
+				timer = setTimeout( poll, PROGRESS_POLL_MS );
+			}
+		}
+
+		timer = setTimeout( poll, PROGRESS_POLL_MS );
+
+		return () => {
+			cancelled = true;
+			clearTimeout( timer );
+		};
+	}, [ isRunning, createSuccessNotice ] );
 
 	return (
 		<Page hasPadding title={ __( 'Otaria Search', 'otaria-search' ) }>
@@ -139,7 +210,7 @@ export function VectorSearchApp() {
 						{ status.data.settings.model !== '' && (
 							<PrefixSection
 								// Remount after a model change clears the prefixes.
-								key={ `${ status.data.settings.provider }:${ status.data.settings.model }` }
+								key={ `prefixes:${ status.data.settings.provider }:${ status.data.settings.model }` }
 								prefixes={ status.data.prefixes }
 								onSaved={ ( reindexRequired ) =>
 									setSuccessMessage(
@@ -160,7 +231,7 @@ export function VectorSearchApp() {
 						{ status.data.installed && (
 							<SearchSection
 								// Remount after a model change resets the thresholds.
-								key={ `${ status.data.settings.provider }:${ status.data.settings.model }` }
+								key={ `search:${ status.data.settings.provider }:${ status.data.settings.model }` }
 								settings={ {
 									...status.data.thresholds,
 									hybrid: status.data.hybrid,
@@ -218,17 +289,19 @@ export function VectorSearchApp() {
 							dimChanged={ status.data.dim_changed }
 							curDims={ status.data.settings.dimensions }
 							tableDims={ status.data.table_dims }
+							isRunning={ isRunning }
 							onReindexed={ ( rebuilt ) => {
-								setSuccessMessage(
+								void createSuccessNotice(
 									rebuilt
 										? __(
-												'Table rebuilt. Reindex has been scheduled.',
+												'Table recreated. Reindex started.',
 												'otaria-search'
 											)
 										: __(
-												'Backfill has been scheduled.',
+												'Reindex started.',
 												'otaria-search'
-											)
+											),
+									{ type: 'snackbar' }
 								);
 								void loadStatus();
 							} }

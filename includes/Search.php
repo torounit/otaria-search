@@ -95,7 +95,7 @@ class Search {
 		$ids        = $this->repository->search_similar( $result[0]->getValues(), $post_types, $thresholds['max_distance'], self::MAX_RESULTS, $thresholds['max_relative_distance'] );
 
 		if ( Settings::is_hybrid() ) {
-			$ids = Rank_Fusion::fuse( array( $ids, $this->search_like( $search_term, $post_types, self::MAX_RESULTS ) ), self::RRF_K );
+			$ids = Rank_Fusion::fuse( array( $ids, self::search_like( $search_term, $post_types, self::MAX_RESULTS ) ), self::RRF_K );
 		}
 
 		if ( empty( $ids ) ) {
@@ -161,16 +161,18 @@ class Search {
 	 * Run WordPress's default LIKE search.
 	 *
 	 * This is not the main query, so it does not re-enter rewrite_search_query().
-	 * WP_Query unslashes 's', so the term goes in slashed.
+	 * WP_Query unslashes 's', so the term goes in slashed. The search preview
+	 * calls it too, to fuse the same LIKE ranking.
 	 *
 	 * @since 0.2.0
+	 * @since 0.6.0 Public and static, for the search preview.
 	 *
 	 * @param string   $search_term Search term, unslashed.
 	 * @param string[] $post_types  Post types to include.
 	 * @param int      $limit       Maximum number of results.
 	 * @return int[] Post IDs ordered by WordPress's search relevance.
 	 */
-	private function search_like( string $search_term, array $post_types, int $limit ): array {
+	public static function search_like( string $search_term, array $post_types, int $limit ): array {
 		$like_query = new \WP_Query(
 			array(
 				's'              => wp_slash( $search_term ),

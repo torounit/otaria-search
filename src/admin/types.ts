@@ -63,12 +63,22 @@ export interface UpdateSettingsResponse extends SearchSettings, Prefixes {
 export interface PreviewResult {
 	post_id: number;
 	title: string;
-	distance: number;
+	// Null for a post that only the LIKE search found, far from the query.
+	distance: number | null;
+	// Whether the post is in the search results.
 	included: boolean;
+	// Whether hybrid search's LIKE search found the post.
+	lexical: boolean;
 }
 
 export interface PreviewResponse {
 	results: PreviewResult[];
+}
+
+// Response of the get-progress ability.
+export interface ProgressResponse {
+	progress: Progress | null;
+	indexed: number;
 }
 
 export interface ReindexResponse {

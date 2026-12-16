@@ -2,10 +2,11 @@ import apiFetch from '@wordpress/api-fetch';
 import {
 	Button,
 	Notice,
+	Spinner,
 	TextControl,
 	ToggleControl,
 } from '@wordpress/components';
-import { useState } from '@wordpress/element';
+import { useEffect, useRef, useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import { Stack, Text } from '@wordpress/ui';
 import { addQueryArgs } from '@wordpress/url';
@@ -24,6 +25,9 @@ interface Props {
 	defaults: Thresholds;
 	onSaved: () => void;
 }
+
+// Wait for typing to pause before embedding the query.
+const PREVIEW_DELAY_MS = 500;
 
 function errorMessage( err: unknown ): string {
 	return (
@@ -46,7 +50,11 @@ export function SearchSection( { settings, defaults, onSaved }: Props ) {
 
 	const [ query, setQuery ] = useState( '' );
 	const [ isPreviewing, setIsPreviewing ] = useState( false );
+	const [ previewError, setPreviewError ] = useState< string | null >( null );
 	const [ results, setResults ] = useState< PreviewResult[] | null >( null );
+	// The hybrid value the shown results came from, which lags the toggle.
+	const [ resultsHybrid, setResultsHybrid ] = useState( hybrid );
+	const latestPreview = useRef( 0 );
 
 	const values = {
 		max_distance: Number( maxDistance ),
@@ -78,26 +86,54 @@ export function SearchSection( { settings, defaults, onSaved }: Props ) {
 		}
 	}
 
-	async function preview() {
-		setIsPreviewing( true );
-		setError( null );
-		try {
-			// preview-search is read-only, so the Abilities API requires GET.
-			const raw = await apiFetch( {
-				path: addQueryArgs(
-					'/wp-abilities/v1/abilities/otaria-search/preview-search/run',
-					{ input: { query, ...values } }
-				),
-			} );
-			setResults(
-				unwrapAbilityResponse< PreviewResponse >( raw ).results ?? []
-			);
-		} catch ( err ) {
-			setError( errorMessage( err ) );
-		} finally {
+	// Preview the unsaved values whenever they change, once typing pauses.
+	// A response for values that have changed since is dropped.
+	useEffect( () => {
+		const request = ++latestPreview.current;
+		if ( query.trim() === '' || ! isValid ) {
 			setIsPreviewing( false );
+			return;
 		}
-	}
+
+		setIsPreviewing( true );
+		const timer = setTimeout( async () => {
+			try {
+				// preview-search is read-only, so the Abilities API requires GET.
+				const raw = await apiFetch( {
+					path: addQueryArgs(
+						'/wp-abilities/v1/abilities/otaria-search/preview-search/run',
+						{
+							input: {
+								query,
+								max_distance: Number( maxDistance ),
+								max_relative_distance: Number( maxRelative ),
+								hybrid,
+							},
+						}
+					),
+				} );
+				if ( request !== latestPreview.current ) {
+					return;
+				}
+				setResults(
+					unwrapAbilityResponse< PreviewResponse >( raw ).results ??
+						[]
+				);
+				setResultsHybrid( hybrid );
+				setPreviewError( null );
+			} catch ( err ) {
+				if ( request === latestPreview.current ) {
+					setPreviewError( errorMessage( err ) );
+				}
+			} finally {
+				if ( request === latestPreview.current ) {
+					setIsPreviewing( false );
+				}
+			}
+		}, PREVIEW_DELAY_MS );
+
+		return () => clearTimeout( timer );
+	}, [ query, maxDistance, maxRelative, hybrid, isValid ] );
 
 	return (
 		<Section title={ __( 'Search', 'otaria-search' ) }>
@@ -188,80 +224,96 @@ export function SearchSection( { settings, defaults, onSaved }: Props ) {
 				</Button>
 			</Stack>
 
-			<Stack
-				direction="column"
-				gap="md"
-				render={
-					<form
-						onSubmit={ ( event ) => {
-							event.preventDefault();
-							void preview();
-						} }
-					/>
-				}
-			>
-				<Text variant="heading-md" render={ <h3 /> }>
-					{ __( 'Preview', 'otaria-search' ) }
-				</Text>
-				<TextControl
-					label={ __( 'Search query', 'otaria-search' ) }
-					help={ __(
-						'Lists the nearest posts using the thresholds above, before saving.',
-						'otaria-search'
-					) }
-					value={ query }
-					onChange={ setQuery }
-				/>
-				<Stack direction="row" gap="sm">
-					<Button
-						__next40pxDefaultSize
-						variant="secondary"
-						type="submit"
-						isBusy={ isPreviewing }
-						disabled={ isPreviewing || query === '' || ! isValid }
-						accessibleWhenDisabled
-					>
-						{ __( 'Preview', 'otaria-search' ) }
-					</Button>
-				</Stack>
-			</Stack>
+			<Text variant="heading-md" render={ <h3 /> }>
+				{ __( 'Preview', 'otaria-search' ) }
+			</Text>
+			<TextControl
+				label={ __( 'Search query', 'otaria-search' ) }
+				help={ __(
+					'Lists the posts a search returns with the settings above, updated as you change them, before saving.',
+					'otaria-search'
+				) }
+				value={ query }
+				onChange={ setQuery }
+			/>
 
-			{ results && results.length === 0 && (
+			{ previewError && (
+				<Notice
+					status="error"
+					onRemove={ () => setPreviewError( null ) }
+				>
+					{ previewError }
+				</Notice>
+			) }
+			{ isPreviewing && <Spinner /> }
+			{ ! isPreviewing && results && results.length === 0 && (
 				<Text render={ <p /> }>
 					{ __( 'No indexed posts.', 'otaria-search' ) }
 				</Text>
 			) }
 			{ results && results.length > 0 && (
-				<table className="widefat striped">
-					<thead>
-						<tr>
-							<th>{ __( 'Post', 'otaria-search' ) }</th>
-							<th>{ __( 'Distance', 'otaria-search' ) }</th>
-							<th>{ __( 'In results', 'otaria-search' ) }</th>
-						</tr>
-					</thead>
-					<tbody>
-						{ results.map( ( result ) => (
-							<tr
-								key={ result.post_id }
-								style={
-									result.included
-										? undefined
-										: { opacity: 0.55 }
-								}
-							>
-								<td>{ result.title }</td>
-								<td>{ result.distance.toFixed( 3 ) }</td>
-								<td>
-									{ result.included
-										? __( 'Yes', 'otaria-search' )
-										: __( 'No', 'otaria-search' ) }
-								</td>
-							</tr>
-						) ) }
-					</tbody>
-				</table>
+				<PreviewTable results={ results } hybrid={ resultsHybrid } />
 			) }
 		</Section>
+	);
+}
+
+/**
+ * Preview results: the posts the search returns, in its order, then the
+ * nearest posts it leaves out, dimmed.
+ *
+ * @param props         Component props.
+ * @param props.results Preview results.
+ * @param props.hybrid  Whether the results came from a hybrid search.
+ */
+function PreviewTable( {
+	results,
+	hybrid,
+}: {
+	results: PreviewResult[];
+	hybrid: boolean;
+} ) {
+	return (
+		<table className="widefat striped">
+			<thead>
+				<tr>
+					<th>{ __( 'Rank', 'otaria-search' ) }</th>
+					<th>{ __( 'Post', 'otaria-search' ) }</th>
+					<th>{ __( 'Distance', 'otaria-search' ) }</th>
+					{ hybrid && (
+						<th>{ __( 'Contains term', 'otaria-search' ) }</th>
+					) }
+				</tr>
+			</thead>
+			<tbody>
+				{ results.map( ( result, index ) => (
+					<tr
+						key={ result.post_id }
+						style={
+							result.included ? undefined : { opacity: 0.55 }
+						}
+					>
+						<td>
+							{ result.included
+								? index + 1
+								: __( 'Not in results', 'otaria-search' ) }
+						</td>
+						<td>{ result.title }</td>
+						<td>
+							{ result.distance === null
+								? '—'
+								: result.distance.toFixed( 3 ) }
+						</td>
+						{ hybrid && (
+							<td>
+								{ result.lexical
+									? __( 'Yes', 'otaria-search' )
+									: __( 'No', 'otaria-search' ) }
+							</td>
+						) }
+					</tr>
+				) ) }
+			</tbody>
+		</table>
 	);
 }
