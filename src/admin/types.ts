@@ -11,6 +11,7 @@ export interface Settings {
 
 export interface AvailableModel {
 	provider: string;
+	provider_label: string;
 	model: string;
 	label: string;
 }

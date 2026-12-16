@@ -91,6 +91,10 @@ The embeddings table and all of the plugin's settings.
 
 ## Changelog
 
+### Unreleased
+
+* The model list can be searched by model name, model id or provider, groups the models by provider, and shows each model's id under its name, so models that a provider lists under the same name, such as an alias and its dated version, can be told apart.
+
 ### 0.6.0
 
 * The settings page shows the progress of a running Reindex and announces when it has finished.

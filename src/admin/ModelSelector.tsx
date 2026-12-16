@@ -1,11 +1,52 @@
 import apiFetch from '@wordpress/api-fetch';
-import { Button, Notice, SelectControl } from '@wordpress/components';
+import { Button, Notice } from '@wordpress/components';
 import { useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
-import { Stack, Text } from '@wordpress/ui';
+import { SearchableSelectControl, Stack, Text } from '@wordpress/ui';
 import { Section } from './Section';
 import { unwrapAbilityResponse } from './ability';
 import type { AvailableModel, Settings } from './types';
+
+// The item shape SearchableSelectControl takes. `value` is "provider:model",
+// the form `selected` is kept in, and `description` is the model id.
+interface ModelItem {
+	value: string;
+	label: string;
+	description?: string;
+}
+
+interface ModelGroup {
+	provider: string;
+	label: string;
+	items: ModelItem[];
+}
+
+/**
+ * Group the models by provider, in the order the catalog lists them.
+ *
+ * @param models Available models.
+ * @return One group per provider.
+ */
+function groupByProvider( models: AvailableModel[] ): ModelGroup[] {
+	const groups = new Map< string, ModelGroup >();
+	for ( const m of models ) {
+		let group = groups.get( m.provider );
+		if ( ! group ) {
+			group = {
+				provider: m.provider,
+				label: m.provider_label,
+				items: [],
+			};
+			groups.set( m.provider, group );
+		}
+		group.items.push( {
+			value: `${ m.provider }:${ m.model }`,
+			label: m.label,
+			description: m.model,
+		} );
+	}
+	return [ ...groups.values() ];
+}
 
 interface Props {
 	availableModels: AvailableModel[];
@@ -49,19 +90,27 @@ export function ModelSelector( {
 		);
 	}
 
-	const options = availableModels.map( ( m ) => ( {
-		value: `${ m.provider }:${ m.model }`,
-		label: `[${ m.provider }] ${ m.label }`,
-	} ) );
+	const groups = groupByProvider( availableModels );
+	const providerLabels = new Map(
+		groups.flatMap( ( group ) =>
+			group.items.map( ( item ) => [ item.value, group.label ] as const )
+		)
+	);
+	const selectedItem = groups
+		.flatMap( ( group ) => group.items )
+		.find( ( item ) => item.value === selected );
 
-	// Without a placeholder, a <select> with value="" displays the first
-	// option by default, making it look selected even though `selected`
-	// is still "" — which keeps the Save button disabled.
-	if ( currentValue === '' ) {
-		options.unshift( {
-			value: '',
-			label: __( 'Select a model…', 'otaria-search' ),
-		} );
+	// Match the query against the model name, its id and its provider.
+	function matchesModel( item: ModelItem, query: string ): boolean {
+		const needle = query.trim().toLowerCase();
+		return (
+			needle === '' ||
+			[
+				item.label,
+				item.description ?? '',
+				providerLabels.get( item.value ) ?? '',
+			].some( ( text ) => text.toLowerCase().includes( needle ) )
+		);
 	}
 
 	async function handleSave() {
@@ -109,12 +158,27 @@ export function ModelSelector( {
 					{ error }
 				</Notice>
 			) }
-			<SelectControl
+			<SearchableSelectControl
 				label={ __( 'Model', 'otaria-search' ) }
-				value={ selected }
-				options={ options }
-				onChange={ setSelected }
-				help={
+				placeholder={ __( 'Select a model', 'otaria-search' ) }
+				searchPlaceholder={ __( 'Search models', 'otaria-search' ) }
+				items={ groups }
+				value={ selectedItem ?? null }
+				onValueChange={ ( item ) => {
+					if ( item ) {
+						setSelected( item.value );
+					}
+				} }
+				itemToStringLabel={ ( item ) =>
+					item
+						? `${ providerLabels.get( item.value ) }: ${
+								item.label
+							} (${ item.description })`
+						: ''
+				}
+				filter={ matchesModel }
+				popupWidth="content"
+				description={
 					currentDims
 						? `${ __(
 								'Current embedding dimensions:',
@@ -128,7 +192,33 @@ export function ModelSelector( {
 								'otaria-search'
 							)
 				}
-			/>
+			>
+				{ ( group: ModelGroup ) => (
+					<SearchableSelectControl.Group
+						key={ group.provider }
+						items={ group.items }
+					>
+						<SearchableSelectControl.GroupLabel>
+							{ group.label }
+						</SearchableSelectControl.GroupLabel>
+						<SearchableSelectControl.Collection>
+							{ ( item: ModelItem ) => (
+								<SearchableSelectControl.Item
+									key={ item.value }
+									value={ item }
+								>
+									<SearchableSelectControl.ItemLabel>
+										{ item.label }
+									</SearchableSelectControl.ItemLabel>
+									<SearchableSelectControl.ItemDescription>
+										{ item.description }
+									</SearchableSelectControl.ItemDescription>
+								</SearchableSelectControl.Item>
+							) }
+						</SearchableSelectControl.Collection>
+					</SearchableSelectControl.Group>
+				) }
+			</SearchableSelectControl>
 			<Stack direction="row" gap="sm">
 				<Button
 					__next40pxDefaultSize
