@@ -225,6 +225,64 @@ class Search_Settings_Abilities_Test extends \WP_UnitTestCase {
 		$this->assertSame( array( true, true ), array_column( $result['results'], 'included' ) );
 	}
 
+	/** With hybrid on, posts containing the term join the results, which follow the fused order. */
+	public function test_preview_search_hybrid_adds_posts_containing_the_term(): void {
+		$best = $this->create_indexed_post( 'Best', array( 1.0, 0.0, 0.0, 0.0 ) );          // Distance 0.
+		$near = $this->create_indexed_post( 'Near X-100', array( 0.8, 0.6, 0.0, 0.0 ) );    // Distance 0.2.
+		$far  = $this->create_indexed_post( 'Far X-100', array( 0.0, 1.0, 0.0, 0.0 ) );     // Distance 1.
+
+		$result = $this->run_ability(
+			'preview-search',
+			array(
+				'query'                 => 'X-100',
+				'max_distance'          => 0.5,
+				'max_relative_distance' => 0.3,
+				'hybrid'                => true,
+			)
+		);
+
+		// Near is found by both searches, so it ranks first; Far only by LIKE.
+		$this->assertSame( array( $near, $best, $far ), array_column( $result['results'], 'post_id' ) );
+		$this->assertSame( array( true, true, true ), array_column( $result['results'], 'included' ) );
+		$this->assertSame( array( true, false, true ), array_column( $result['results'], 'lexical' ) );
+		$this->assertEqualsWithDelta( 1.0, $result['results'][2]['distance'], 1e-6 );
+	}
+
+	/** With hybrid off, posts beyond the thresholds stay out even when they contain the term. */
+	public function test_preview_search_without_hybrid_ignores_the_term(): void {
+		$best = $this->create_indexed_post( 'Best', array( 1.0, 0.0, 0.0, 0.0 ) );
+		$far  = $this->create_indexed_post( 'Far X-100', array( 0.0, 1.0, 0.0, 0.0 ) );
+
+		$result = $this->run_ability(
+			'preview-search',
+			array(
+				'query'        => 'X-100',
+				'max_distance' => 0.5,
+				'hybrid'       => false,
+			)
+		);
+
+		$this->assertSame( array( $best, $far ), array_column( $result['results'], 'post_id' ) );
+		$this->assertSame( array( true, false ), array_column( $result['results'], 'included' ) );
+		$this->assertSame( array( false, false ), array_column( $result['results'], 'lexical' ) );
+	}
+
+	/** Hybrid omitted from the preview input falls back to the saved setting. */
+	public function test_preview_search_uses_saved_hybrid_by_default(): void {
+		$this->create_indexed_post( 'Best', array( 1.0, 0.0, 0.0, 0.0 ) );
+		$this->create_indexed_post( 'Far X-100', array( 0.0, 1.0, 0.0, 0.0 ) );
+		Settings::update(
+			array(
+				'max_distance' => 0.5,
+				'hybrid'       => false,
+			)
+		);
+
+		$result = $this->run_ability( 'preview-search', array( 'query' => 'X-100' ) );
+
+		$this->assertSame( array( true, false ), array_column( $result['results'], 'included' ) );
+	}
+
 	/** An embedding failure is returned as an error. */
 	public function test_preview_search_returns_embedding_error(): void {
 		add_filter( 'wp_ai_client_prevent_embedding', '__return_true' );
