@@ -208,13 +208,13 @@ Work in red → green → refactor cycles; no production code without a failing
 test that demands it. Commit after each green-and-clean cycle.
 
 ```bash
-npm run test:php:base  # fast (recommended; requires wp-env)
-npm run test:php       # full suite
-npm run lint:php       # PHPCS (lint:php:fix = PHPCBF; requires wp-env)
-npm run lint:phpstan   # PHPStan level 7 (requires wp-env; `composer phpstan` on the host)
-npm run lint:js        # ESLint + Prettier (lint:js:fix)
-npm run typecheck      # tsc --noEmit
-npm run plugin-check   # Plugin Check (requires the default wp-env)
+pnpm run test:php:base  # fast (recommended; requires wp-env)
+pnpm run test:php       # full suite
+pnpm run lint:php       # PHPCS (lint:php:fix = PHPCBF; requires wp-env)
+pnpm run lint:phpstan   # PHPStan level 7 (requires wp-env; `composer phpstan` on the host)
+pnpm run lint:js        # ESLint + Prettier (lint:js:fix)
+pnpm run typecheck      # tsc --noEmit
+pnpm run plugin-check   # Plugin Check (requires the default wp-env)
 ```
 
 - **Unit tests** (`tests/phpunit/unit/`): pure PHP, no WordPress, no wp-env.
@@ -248,7 +248,7 @@ npm run plugin-check   # Plugin Check (requires the default wp-env)
 - `.distignore` decides what ships (`build/`, production `vendor/` and
   `composer.json`, not `src/` or `routes/`); `.gitattributes` `export-ignore`
   shapes GitHub source archives. `.pcpignore` mirrors `.distignore` for
-  local Plugin Check (`npm run plugin-check`, or the admin page's "Use
+  local Plugin Check (`pnpm run plugin-check`, or the admin page's "Use
   .pcpignore custom exclusions"), so it scans what ships, `build/` included;
   its paths are root-anchored and directories end in `/`. Keep the three in
   step when adding files.
