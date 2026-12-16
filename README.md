@@ -5,7 +5,7 @@ Donate link: https://www.paypal.me/torounit
 Tags: search, semantic search, vector search, ai, mariadb  
 Requires at least: 7.2  
 Tested up to: 7.2  
-Stable tag: 0.5.3  
+Stable tag: 0.6.0  
 Requires PHP: 8.2  
 License: GPLv2 or later  
 License URI: https://www.gnu.org/licenses/gpl-2.0.html  
@@ -91,7 +91,7 @@ The embeddings table and all of the plugin's settings.
 
 ## Changelog
 
-### Unreleased
+### 0.6.0
 
 * The settings page shows the progress of a running Reindex and announces when it has finished.
 * The search preview updates as you type and change the settings, follows the unsaved hybrid search setting, and lists the posts in the order the search returns them.
