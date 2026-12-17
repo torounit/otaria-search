@@ -254,8 +254,8 @@ pnpm run plugin-check  # Plugin Check (requires the default wp-env)
   `.distignore` ships it, `build/` included. It fails on errors only. All
   three also gate releases.
 - Releases: follow the `bump-version` skill (`.claude/skills/bump-version`).
-  `bin/check-version.sh` validates version consistency; WordPress.org deploy
-  runs only when the `WPORG_DEPLOY` variable is `true`.
+  `bin/check-version.sh` validates version consistency; publishing a release
+  deploys it to WordPress.org.
 - `.distignore` decides what ships (`build/`, production `vendor/` and
   `composer.json`, not `src/` or `routes/`); `.gitattributes` `export-ignore`
   shapes GitHub source archives. `.pcpignore` mirrors `.distignore` for
