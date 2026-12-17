@@ -45,11 +45,12 @@ class Model_Catalog {
 	 * Return all available embedding models.
 	 *
 	 * Each element is an array with keys:
-	 *  - provider (string): Provider id, e.g. "openai".
-	 *  - model    (string): Model id, e.g. "text-embedding-3-small".
-	 *  - label    (string): Human-readable label for the select option.
+	 *  - provider       (string): Provider id, e.g. "openai".
+	 *  - provider_label (string): Provider name, e.g. "OpenAI".
+	 *  - model          (string): Model id, e.g. "text-embedding-3-small".
+	 *  - label          (string): Model name, or its id when it has none.
 	 *
-	 * @return array<int, array{provider: string, model: string, label: string}>
+	 * @return array<int, array{provider: string, provider_label: string, model: string, label: string}>
 	 */
 	public function get_available_models(): array {
 		$requirements = new ModelRequirements(
@@ -59,12 +60,13 @@ class Model_Catalog {
 
 		$models = array();
 		foreach ( $this->registry->findModelsMetadataForSupport( $requirements ) as $pmc ) {
-			$provider_id = $pmc->getProvider()->getId();
+			$provider = $pmc->getProvider();
 			foreach ( $pmc->getModels() as $model_metadata ) {
 				$models[] = array(
-					'provider' => $provider_id,
-					'model'    => $model_metadata->getId(),
-					'label'    => '' !== $model_metadata->getName() ? $model_metadata->getName() : $model_metadata->getId(),
+					'provider'       => $provider->getId(),
+					'provider_label' => $provider->getName(),
+					'model'          => $model_metadata->getId(),
+					'label'          => '' !== $model_metadata->getName() ? $model_metadata->getName() : $model_metadata->getId(),
 				);
 			}
 		}

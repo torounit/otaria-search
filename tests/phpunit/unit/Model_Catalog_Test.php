@@ -35,7 +35,7 @@ class Model_Catalog_Test extends \WP_UnitTestCase {
 		}
 		$candidates = array();
 		foreach ( $by_provider as $provider_id => $model_metas ) {
-			$provider_meta = new ProviderMetadata( $provider_id, $provider_id, ProviderTypeEnum::cloud() );
+			$provider_meta = new ProviderMetadata( $provider_id, ucfirst( $provider_id ), ProviderTypeEnum::cloud() );
 			$candidates[]  = new ProviderModelsMetadata( $provider_meta, $model_metas );
 		}
 
@@ -45,7 +45,7 @@ class Model_Catalog_Test extends \WP_UnitTestCase {
 		return $registry;
 	}
 
-	/** Embedding-capable models from the registry are listed with their name as label. */
+	/** Embedding-capable models from the registry are listed with their name as label, and their provider's name. */
 	public function test_registry_models_are_returned(): void {
 		$catalog = new Model_Catalog(
 			$this->make_registry( array( array( 'openai', 'text-embedding-3-small', 'Text Embedding 3 Small' ) ) )
@@ -54,9 +54,10 @@ class Model_Catalog_Test extends \WP_UnitTestCase {
 		$this->assertSame(
 			array(
 				array(
-					'provider' => 'openai',
-					'model'    => 'text-embedding-3-small',
-					'label'    => 'Text Embedding 3 Small',
+					'provider'       => 'openai',
+					'provider_label' => 'Openai',
+					'model'          => 'text-embedding-3-small',
+					'label'          => 'Text Embedding 3 Small',
 				),
 			),
 			$catalog->get_available_models()
