@@ -14,7 +14,7 @@ Semantic and hybrid search for WordPress: finds posts by meaning, with embedding
 
 ## Description
 
-Otaria Search replaces the default WordPress search with semantic search: a search for "cat" also finds posts that only say "kitten" or "feline". By default, the results are combined with the standard keyword search (hybrid search), so exact terms such as product codes and names are still found.
+Otaria Search replaces the default WordPress search with semantic search: a search for "cat" also finds posts that only say "kitten" or "feline". By default, the results are combined with the standard keyword search (hybrid search), so exact terms such as product codes and names are still found. The keyword side can also match the names of a post's categories, tags and other public taxonomy terms, when turned on on the settings page.
 
 Embeddings are created through the AI Client embedding API of WordPress 7.2, with any AI provider plugin that supports them, such as AI Provider for OpenAI. They are stored in your site's own MariaDB database, so no external vector database is needed.
 
@@ -97,6 +97,7 @@ The embeddings table and all of the plugin's settings.
 
 ### 0.6.0
 
+* Hybrid search can now also find posts by the names of their categories, tags and other public taxonomy terms. Turn it on in the Search section of the settings page.
 * The settings page shows the progress of a running Reindex and announces when it has finished.
 * The search preview updates as you type and change the settings, follows the unsaved hybrid search setting, and lists the posts in the order the search returns them.
 * Force reindex and recreating the table after a dimension change are confirmed in a dialog instead of a checkbox.

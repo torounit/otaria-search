@@ -144,6 +144,19 @@ class Settings {
 	}
 
 	/**
+	 * Whether hybrid search's LIKE search also matches the names of a post's terms.
+	 *
+	 * @since 0.6.0
+	 *
+	 * @return bool True when turned on on the admin page.
+	 */
+	public static function matches_term_names(): bool {
+		$settings = get_option( self::OPTION_NAME, array() );
+
+		return is_array( $settings ) && true === ( $settings['match_term_names'] ?? false );
+	}
+
+	/**
 	 * Post types that can be indexed: the public, searchable ones.
 	 *
 	 * Attachments are left out: only published posts are indexed, and
@@ -270,8 +283,10 @@ class Settings {
 			$sanitized['exclude_password_protected'] = rest_sanitize_boolean( $input['exclude_password_protected'] );
 		}
 
-		if ( isset( $input['hybrid'] ) && is_bool( $input['hybrid'] ) ) {
-			$sanitized['hybrid'] = $input['hybrid'];
+		foreach ( array( 'hybrid', 'match_term_names' ) as $key ) {
+			if ( isset( $input[ $key ] ) && is_bool( $input[ $key ] ) ) {
+				$sanitized[ $key ] = $input[ $key ];
+			}
 		}
 
 		if ( isset( $input['post_types'] ) && is_array( $input['post_types'] ) ) {
