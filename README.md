@@ -5,7 +5,7 @@ Donate link: https://www.paypal.me/torounit
 Tags: search, semantic search, vector search, ai, mariadb  
 Requires at least: 7.2  
 Tested up to: 7.2  
-Stable tag: 0.6.0  
+Stable tag: 0.7.0  
 Requires PHP: 8.2  
 License: GPLv2 or later  
 License URI: https://www.gnu.org/licenses/gpl-2.0.html  
@@ -91,7 +91,7 @@ The embeddings table and all of the plugin's settings.
 
 ## Changelog
 
-### Unreleased
+### 0.7.0
 
 * The model list can be searched by model name, model id or provider, groups the models by provider, and shows each model's id under its name, so models that a provider lists under the same name, such as an alias and its dated version, can be told apart.
 
